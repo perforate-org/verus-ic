@@ -1,0 +1,9 @@
+/target/
+**/target/
+/target-wasm/
+/.tools/
+/verif/
+/.why3find/
+/.canbench/
+/.pocket-ic/
+plans/
