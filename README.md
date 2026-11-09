@@ -2,23 +2,21 @@
 
 **Verus-verified, reusable primitives for Internet Computer stable memory and canister boundaries.**
 
-Status: **gates 1–4.** The workspace and the no-Verus build path exist; wasm-target verification
-works; the Stable64 byte model and its frame/round-trip lemmas are proved natively and for wasm; an
-unsafe byte-copy helper is proved with zero trusted declarations; a verified async entry point has a
-proved total contract while the thin `#[ic_cdk::update]` wrapper is isolated in an unverified crate.
-The `ic0` bindings are trusted (see `docs/trust-ledger.md`) and not yet linked to the model.
-Plan 0001 is complete: mutation controls pass for the covered clauses and the claim decision is
-recorded in `docs/evidence/2026-11-09-four-gates.md`. No tag is cut yet; Stable64 v1 (token-linked
-memory plus runtime fixture) is in progress, designed in
-[docs/design/stable64-v1.md](docs/design/stable64-v1.md) and tracked by plan 0002. The token API
-exists (`--features verus`); one PocketIC fixture now exercises write/read/grow and a same-image
-upgrade against the release canister (it found and fixed a grow-semantics defect), the mutation
-matrix covers the model and client clauses, and a post-defect proof audit re-checked every claim
-(see `docs/evidence/2026-11-09-proof-audit.md`). The consumer guide, claim update and tag decision
-remain. Repository:
+Status: **Stable64 v1, checkpoint tag `v0.1.0`.** The workspace builds without Verus (plain bridge
+API) and verifies with the pinned Verus release on native and `wasm32-unknown-unknown`: the Stable64
+model, the token API and its clients are proved (16 + 4 verified, 0 errors per target), a trusted
+`ic0`/host bridge carries named trust cards, one serial PocketIC fixture exercises write/read/grow
+and same-image upgrade content persistence, and mutation controls cover the proved clauses. A
+post-defect proof audit re-checked every claim after the fixture found a delta-versus-absolute grow
+defect (see `docs/evidence/2026-11-09-proof-audit.md`). Read the
+[consumer guide](docs/consumer-guide.md) and the
+[`v0.1.0` claim](docs/evidence/2026-11-09-v1-claim.md) before depending on it; the verified driver
+has not run on the IC (the plain mirror has), and crates.io publication is deferred. Repository:
+`github.com/perforate-org/verus-ic` (private first). License: MIT OR Apache-2.0. Repository:
 `github.com/perforate-org/verus-ic` (private first). License: MIT OR Apache-2.0. The
 definition of what this crate does and what it brings is [docs/charter.md](docs/charter.md);
-the first implementation slice is [plans/0001-four-gates.md](plans/0001-four-gates.md).
+the four-gate foundation is [plans/0001-four-gates.md](plans/0001-four-gates.md) and Stable64 v1 is
+[docs/design/stable64-v1.md](docs/design/stable64-v1.md).
 
 ## What it is
 

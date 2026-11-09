@@ -137,8 +137,11 @@ trust cards. The model-to-canister-state link (a ghost memory token) and runtime
 still open. Gate 3 proved one unsafe byte-copy helper with zero trusted declarations; the full
 scoped gateway remains Stable64 v1 work. Gate 4 passed: the async entry point carries a proved total
 contract, while the generated `#[ic_cdk::update]` wrapper is isolated in an unverified crate because
-its Candid/panic paths cannot be discharged. The four gates are complete; mutation controls and the
-integrated evidence record remain.
+its Candid/panic paths cannot be discharged. Stable64 v1 is complete as a checkpoint: the token API
+threads a tracked memory token through the bridge, the host backend and the PocketIC fixture exercise
+the effects (the fixture found and fixed a delta-versus-absolute growth defect), the mutation matrix
+covers the proved clauses, and a post-defect proof audit re-checked every claim. The authoritative
+wording is `docs/evidence/2026-11-09-v1-claim.md`; the consumer guide is `docs/consumer-guide.md`.
 
 ## 9. Success criteria
 

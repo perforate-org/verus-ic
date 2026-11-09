@@ -8,6 +8,7 @@ authors.workspace = true
 description = "Verus-verified, reusable primitives for Internet Computer stable memory and canister boundaries"
 keywords = ["internet-computer", "verus", "formal-verification", "stable-memory", "canister"]
 categories = ["development-tools", "wasm"]
+readme = "README.md"
 
 [features]
 default = []
