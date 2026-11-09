@@ -1,28 +1,114 @@
 //! Trusted bindings to the IC canister Stable64 system API.
 //!
-//! These functions are deliberately thin, safe wrappers over `ic0` so that executable code does
-//! not call the system API directly. Their bodies are not verified: the real memory effect is
-//! assumed to match the IC interface specification, and the machine-checked link to
-//! [`crate::stable64::Mem`] (a ghost memory token) is deferred to Stable64 v1.
+//! This module is the single implementation of the four Stable64 effects. It exposes a plain,
+//! token-free API to ordinary Rust consumers and a `pub(crate)` effect layer ([`imp`]) that the
+//! verified token API in `crate::token` wraps with contracts.
 //!
-//! Each assumption is recorded as a trust card in `docs/trust-ledger.md`.
+//! The effects are trusted, not verified:
 //!
-//! On non-wasm hosts the functions are unreachable: stable memory only exists inside a canister.
-//! Verification on the host still type-checks this module; verification for
-//! `--target wasm32-unknown-unknown` compiles the real `ic0` calls.
+//! - on `wasm32` they call `ic0`;
+//! - on the host they drive a `Mutex<Vec<u8>>` backend with the same normal-return semantics, used
+//!   by host tests and by the token API's host proofs.
+//!
+//! Each assumption is recorded as a trust card in `docs/trust-ledger.md`. Out-of-bounds calls
+//! panic/trap and are outside every contract in this crate.
+
+pub(crate) mod imp {
+    /// Bytes in one IC stable-memory page (64 KiB).
+    pub(crate) const PAGE_BYTES: usize = 65_536;
+
+    #[cfg(target_arch = "wasm32")]
+    mod sys {
+        pub(super) fn size() -> u64 {
+            ic0::stable64_size()
+        }
+
+        pub(super) fn grow(new_pages: u64) -> u64 {
+            ic0::stable64_grow(new_pages)
+        }
+
+        pub(super) fn read(dst: &mut [u8], offset: u64) {
+            ic0::stable64_read(dst, offset)
+        }
+
+        pub(super) fn write(data: &[u8], offset: u64) {
+            ic0::stable64_write(data, offset)
+        }
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    mod sys {
+        use std::sync::Mutex;
+
+        use super::PAGE_BYTES;
+
+        static MEMORY: Mutex<Vec<u8>> = Mutex::new(Vec::new());
+
+        fn with_memory<R>(f: impl FnOnce(&mut Vec<u8>) -> R) -> R {
+            let mut memory = MEMORY.lock().expect("native stable memory lock poisoned");
+            f(&mut memory)
+        }
+
+        pub(super) fn size() -> u64 {
+            with_memory(|memory| (memory.len() / PAGE_BYTES) as u64)
+        }
+
+        pub(super) fn grow(new_pages: u64) -> u64 {
+            with_memory(|memory| {
+                let old_pages = (memory.len() / PAGE_BYTES) as u64;
+                memory.resize(new_pages as usize * PAGE_BYTES, 0);
+                old_pages
+            })
+        }
+
+        pub(super) fn read(dst: &mut [u8], offset: u64) {
+            with_memory(|memory| {
+                let start = offset as usize;
+                dst.copy_from_slice(&memory[start..start + dst.len()]);
+            })
+        }
+
+        pub(super) fn write(data: &[u8], offset: u64) {
+            with_memory(|memory| {
+                let start = offset as usize;
+                memory[start..start + data.len()].copy_from_slice(data);
+            })
+        }
+
+        /// Host-only test hook: replace the backend with `pages` zeroed pages.
+        pub(crate) fn reset(pages: u64) {
+            with_memory(|memory| memory.resize(pages as usize * PAGE_BYTES, 0));
+        }
+    }
+
+    pub(crate) fn size() -> u64 {
+        sys::size()
+    }
+
+    pub(crate) fn grow(new_pages: u64) -> u64 {
+        sys::grow(new_pages)
+    }
+
+    pub(crate) fn read(dst: &mut [u8], offset: u64) {
+        sys::read(dst, offset)
+    }
+
+    pub(crate) fn write(data: &[u8], offset: u64) {
+        sys::write(data, offset)
+    }
+
+    /// Host-only test hook; unavailable inside a canister.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn reset_native_memory(pages: u64) {
+        sys::reset(pages)
+    }
+}
 
 /// Current number of 64 KiB stable-memory pages.
 ///
 /// Trust card: `stable64_size` (IC interface specification: returns the page count).
 pub fn stable64_size() -> u64 {
-    #[cfg(target_arch = "wasm32")]
-    {
-        ic0::stable64_size()
-    }
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        unreachable!("stable memory exists only inside a canister")
-    }
+    imp::size()
 }
 
 /// Grow stable memory so it has exactly `new_pages` pages; returns the previous page count.
@@ -30,15 +116,7 @@ pub fn stable64_size() -> u64 {
 /// Trust card: `stable64_grow`. The IC interface returns `-1` on failure; the `ic0` crate's safe
 /// wrapper aborts in that case, so this bridge models only normal returns.
 pub fn stable64_grow(new_pages: u64) -> u64 {
-    #[cfg(target_arch = "wasm32")]
-    {
-        ic0::stable64_grow(new_pages)
-    }
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        let _ = new_pages;
-        unreachable!("stable memory exists only inside a canister")
-    }
+    imp::grow(new_pages)
 }
 
 /// Copy the selected stable-memory range into `dst`.
@@ -46,15 +124,7 @@ pub fn stable64_grow(new_pages: u64) -> u64 {
 /// Trust card: `stable64_read` (in-bounds normal return copies exactly `dst.len()` bytes and leaves
 /// stable memory unchanged; out-of-bounds calls trap in the IC runtime).
 pub fn stable64_read(dst: &mut [u8], offset: u64) {
-    #[cfg(target_arch = "wasm32")]
-    {
-        ic0::stable64_read(dst, offset)
-    }
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        let _ = (dst, offset);
-        unreachable!("stable memory exists only inside a canister")
-    }
+    imp::read(dst, offset)
 }
 
 /// Copy `data` into the selected stable-memory range.
@@ -62,13 +132,52 @@ pub fn stable64_read(dst: &mut [u8], offset: u64) {
 /// Trust card: `stable64_write` (in-bounds normal return replaces exactly `data.len()` bytes and
 /// leaves every other byte unchanged; out-of-bounds calls trap in the IC runtime).
 pub fn stable64_write(data: &[u8], offset: u64) {
-    #[cfg(target_arch = "wasm32")]
-    {
-        ic0::stable64_write(data, offset)
+    imp::write(data, offset)
+}
+
+/// Host-only test hook: replace the native backend with `pages` zeroed pages.
+///
+/// Exists so host tests and fixtures can exercise the bridge semantics; unavailable inside a
+/// canister.
+#[cfg(not(target_arch = "wasm32"))]
+#[doc(hidden)]
+pub fn reset_native_memory(pages: u64) {
+    imp::reset_native_memory(pages);
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod tests {
+    use super::imp;
+
+    #[test]
+    fn size_and_grow_round_trip() {
+        imp::reset_native_memory(0);
+        assert_eq!(imp::size(), 0);
+        assert_eq!(imp::grow(2), 0);
+        assert_eq!(imp::size(), 2);
+        assert_eq!(imp::grow(2), 2);
     }
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        let _ = (data, offset);
-        unreachable!("stable memory exists only inside a canister")
+
+    #[test]
+    fn write_then_read_same_range() {
+        imp::reset_native_memory(1);
+        let data = [7u8, 8, 9, 10];
+        imp::write(&data, 16);
+        let mut dst = [0u8; 4];
+        imp::read(&mut dst, 16);
+        assert_eq!(dst, data);
+    }
+
+    #[test]
+    fn growth_zero_fills_new_pages() {
+        imp::reset_native_memory(1);
+        imp::write(&[1, 2, 3], 0);
+        imp::grow(2);
+        let mut dst = [9u8; 3];
+        imp::read(&mut dst, 65_536);
+        assert_eq!(dst, [0u8; 3]);
+        let mut prefix = [0u8; 3];
+        imp::read(&mut prefix, 0);
+        assert_eq!(prefix, [1, 2, 3]);
     }
 }

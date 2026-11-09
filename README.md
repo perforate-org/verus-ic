@@ -9,8 +9,9 @@ proved total contract while the thin `#[ic_cdk::update]` wrapper is isolated in 
 The `ic0` bindings are trusted (see `docs/trust-ledger.md`) and not yet linked to the model.
 Plan 0001 is complete: mutation controls pass for the covered clauses and the claim decision is
 recorded in `docs/evidence/2026-11-09-four-gates.md`. No tag is cut yet; Stable64 v1 (token-linked
-memory plus runtime fixture) is the next milestone, designed in
-[docs/design/stable64-v1.md](docs/design/stable64-v1.md) and tracked by plan 0002. Repository:
+memory plus runtime fixture) is in progress, designed in
+[docs/design/stable64-v1.md](docs/design/stable64-v1.md) and tracked by plan 0002. The token API
+now exists (`--features verus`); the runtime fixture, mutation matrix and tag decision remain. Repository:
 `github.com/perforate-org/verus-ic` (private first). License: MIT OR Apache-2.0. The
 definition of what this crate does and what it brings is [docs/charter.md](docs/charter.md);
 the first implementation slice is [plans/0001-four-gates.md](plans/0001-four-gates.md).

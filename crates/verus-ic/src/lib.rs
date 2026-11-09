@@ -17,3 +17,5 @@ pub mod bridge;
 #[cfg(feature = "verus")]
 pub mod gateway;
 pub mod stable64;
+#[cfg(feature = "verus")]
+pub mod token;

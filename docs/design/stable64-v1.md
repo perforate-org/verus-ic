@@ -129,3 +129,18 @@ facade, upgrade layout validation.
 
 `try_grow`, trap-explicit modelling, map facade, MemoryManager layout, upgrade/reopen content
 proofs, token-owned async handler, crates.io publishing.
+
+## Implementation addendum (2026-11-09)
+
+The release forced three spelling decisions, recorded so they are not re-decided later:
+
+- `open` returns `-> (pt: (u64, Tracked<Mem>))` and takes a unit argument. A ghost-only signature is
+  inferred as proof mode and cannot be called from exec code, so the observed page count is returned
+  as an exec value alongside the token.
+- `Tracked(...)` patterns bind the owned payload (`Mem`); wrappers such as
+  `Tracked(&mut token)` re-wrap it for the next effect call.
+- Mutable-slice contracts use `old(dst)@` / `final(dst)@`; a bare `dst@` in a postcondition is
+  rejected by the release's mutable-reference rules.
+
+The acceptance driver `token::write_read_on_page_zero` is bounded to one page because it grows to at
+least one page; larger clients establish their bounds from `size` and their own layout.

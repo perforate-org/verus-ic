@@ -1,10 +1,11 @@
 //! Internal proof fixture.
 //!
-//! It exists to prove that a downstream crate can use `verus-ic`'s specification functions and
-//! executable contracts across the crate boundary. Build it with `--features verus` under the
-//! pinned Verus release.
+//! It proves that a downstream crate can use `verus-ic`'s specification functions, executable
+//! contracts and the Stable64 v1 token API across the crate boundary. Build it with
+//! `--features verus` under the pinned Verus release.
 
 #[cfg(feature = "verus")]
+#[allow(unused_imports)]
 use vstd::prelude::*;
 
 #[cfg(feature = "verus")]
@@ -37,6 +38,17 @@ proof fn model_roundtrip(mem: verus_ic::stable64::Mem, offset: u64, data: Seq<u8
             ).unwrap()[i] == data[i],
 {
     verus_ic::stable64::write_then_read_roundtrip(mem, offset, data);
+}
+
+/// Cross-crate v1 client: the token API's acceptance driver is usable across the crate boundary.
+fn token_roundtrip() {
+    let data = [1u8, 2, 3, 4];
+    let mut dst = [0u8; 4];
+    verus_ic::token::write_read_on_page_zero(&data, &mut dst);
+    assert(dst@[0] == data@[0]);
+    assert(dst@[1] == data@[1]);
+    assert(dst@[2] == data@[2]);
+    assert(dst@[3] == data@[3]);
 }
 
 }

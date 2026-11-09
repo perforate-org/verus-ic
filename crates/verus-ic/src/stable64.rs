@@ -104,6 +104,22 @@ pub open spec fn grow(mem: Mem, added: u64) -> Option<(u64, Mem)> {
     }
 }
 
+/// Successful growth to an absolute page count: the memory with zeroed pages appended, or `None`
+/// when the target is below the current size or above the byte capacity.
+pub open spec fn grow_to(mem: Mem, new_pages: u64) -> Option<Mem> {
+    if mem.pages as int <= new_pages as int && new_pages as int <= max_pages() {
+        Some(Mem {
+            pages: new_pages,
+            bytes: mem.bytes + Seq::new(
+                ((new_pages as int - mem.pages as int) * (PAGE_BYTES as int)) as nat,
+                |_i: int| 0u8,
+            ),
+        })
+    } else {
+        None
+    }
+}
+
 /// A successful write preserves the page count.
 pub proof fn write_preserves_pages(mem: Mem, offset: u64, data: Seq<u8>)
     requires valid(mem), write(mem, offset, data) is Some
@@ -184,6 +200,18 @@ pub proof fn grow_zero_fill(mem: Mem, added: u64, out_pages: u64, out: Mem, i: i
 pub proof fn grow_rejected(mem: Mem, added: u64)
     requires valid(mem), max_pages() < mem.pages as int + added as int
     ensures grow(mem, added) is None
+{
+}
+
+/// A successful growth to an absolute page count preserves validity and has that page count.
+pub proof fn grow_to_valid(mem: Mem, out: Mem, new_pages: u64)
+    requires
+        valid(mem),
+        grow_to(mem, new_pages) == Some(out),
+    ensures
+        valid(out),
+        out.pages == new_pages,
+        out.bytes.len() == new_pages as int * (PAGE_BYTES as int),
 {
 }
 

@@ -33,3 +33,11 @@ The unsafe byte-copy helper `gateway::copy_bytes` is **proved** (native and wasm
 sites remain the four `ic0` bridge cards above plus the pinned toolchain; the pointer glue that
 Creusot could not verify is no longer trusted. This is a class result for one fixed-size block
 copy, not a proved full gateway.
+
+## Stable64 v1 token (2026-11-09)
+
+| Site | Assumption | What depends on it | Test |
+| --- | --- | --- | --- |
+| `token::open` | The token's page count equals the bridge's observed size, and its byte sequence is exactly the live stable memory; content is deliberately opaque at open time. | Every token client's `valid` precondition and every frame/read-back claim. | Host backend semantics tested (`bridge` tests); PocketIC runtime planned (plan 0002 step 6). |
+| Host native backend (`imp` on non-wasm) | The `Mutex<Vec<u8>>` backend implements the four normal-return contracts (size, in-bounds read/write, zero-fill growth). | Host proofs of token clients and host tests. | 3 host tests plus 2 primitive tests (2026-11-09), trusted-and-tested. |
+| `token::grow` resource assumption | A grow request satisfying the preconditions is granted by the IC and appends zeroed pages. | Grow clients and later layout code. | PocketIC growth observation planned; resource exhaustion stays outside the contract. |
