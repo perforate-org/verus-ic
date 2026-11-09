@@ -4,12 +4,12 @@
 //! byte-transition model and its bridges arrive with the four-gate plan.
 
 // Macro imports are per-module: real Verus macros under the `verus` feature, no-op stubs otherwise.
-#[cfg(feature = "verus")]
-#[allow(unused_imports)]
-use vstd::prelude::*;
 #[cfg(not(feature = "verus"))]
 #[allow(unused_imports)]
 use verus_ic_stub::*;
+#[cfg(feature = "verus")]
+#[allow(unused_imports)]
+use vstd::prelude::*;
 
 #[cfg(feature = "verus")]
 verus! {
