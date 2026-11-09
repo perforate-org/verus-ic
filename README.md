@@ -7,7 +7,9 @@ works; the Stable64 byte model and its frame/round-trip lemmas are proved native
 unsafe byte-copy helper is proved with zero trusted declarations; a verified async entry point has a
 proved total contract while the thin `#[ic_cdk::update]` wrapper is isolated in an unverified crate.
 The `ic0` bindings are trusted (see `docs/trust-ledger.md`) and not yet linked to the model.
-Mutation controls and the integrated evidence record remain. Repository:
+Plan 0001 is complete: mutation controls pass for the covered clauses and the claim decision is
+recorded in `docs/evidence/2026-11-09-four-gates.md`. No tag is cut yet; Stable64 v1 (ghost memory
+token plus runtime fixture) is the next milestone. Repository:
 `github.com/perforate-org/verus-ic` (private first). License: MIT OR Apache-2.0. The
 definition of what this crate does and what it brings is [docs/charter.md](docs/charter.md);
 the first implementation slice is [plans/0001-four-gates.md](plans/0001-four-gates.md).
