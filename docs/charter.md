@@ -86,8 +86,10 @@ Concrete user-facing scenarios and what each user still owns are in [use-cases.m
   async executor. Those are named trust.
 - Does not prove async completion, trap behaviour, resource-limit sufficiency, or Candid
   decoding.
-- Does not prove the wasm target unless gate 1 in plan 0001 passes; if it fails, all claims are
-  explicitly native-semantics claims.
+- Wasm-target claims are permitted: gate 1 (2026-11-09) measured that the pinned release verifies
+  target-specific code with `--target wasm32-unknown-unknown`. `--target` is undocumented and must
+  be re-tested on every release upgrade; Wasm semantics, memory limits and `ic0` behaviour remain
+  unmodelled and are guaranteed only through the later gates' bridges and tests.
 - No Gleaph-specific types, specs, or policies. Gleaph consumes this crate; this crate does not
   depend on Gleaph.
 - Not a crates.io product in the pre-production phase: consumers pin a git rev/tag.
@@ -128,9 +130,10 @@ Concrete user-facing scenarios and what each user still owns are in [use-cases.m
 
 One vertical chain end-to-end, not a broad API: **Stable64 write/read through the bridge,
 proved as a client, wrapped by the generated handler, and exercised by a PocketIC fixture.**
-The four gates in `plans/0001-four-gates.md` decide whether that chain can be claimed on native
-only or also on the wasm target, and whether the proved unsafe helper actually reduces trusted
-sites relative to creusot-ic.
+Gate 1 (wasm target) passed on 2026-11-09: the pinned release verifies wasm-target `cfg` code, so
+the chain can be claimed per target. Gates 2–4 still decide whether the byte model, the unsafe
+helper and the handler boundary can be proved, and whether the proved helper reduces trusted sites
+relative to creusot-ic.
 
 ## 9. Success criteria
 

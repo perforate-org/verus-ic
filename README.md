@@ -2,8 +2,9 @@
 
 **Verus-verified, reusable primitives for Internet Computer stable memory and canister boundaries.**
 
-Status: **skeleton.** The workspace, the no-Verus build path and one proved primitive exist
-(see `docs/evidence/2026-11-09-skeleton.md`). The four gates are not started. Repository:
+Status: **skeleton and gate 1.** The workspace, the no-Verus build path and one proved primitive
+exist; gate 1 measured that wasm-target verification works
+(see `docs/evidence/2026-11-09-gate-wasm.md`). Gates 2–4 are not started. Repository:
 `github.com/perforate-org/verus-ic` (private first). License: MIT OR Apache-2.0. The
 definition of what this crate does and what it brings is [docs/charter.md](docs/charter.md);
 the first implementation slice is [plans/0001-four-gates.md](plans/0001-four-gates.md).
