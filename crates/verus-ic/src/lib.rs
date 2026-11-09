@@ -14,6 +14,7 @@
 //! trusted `ic0` boundary.
 
 pub mod bridge;
+pub mod client;
 #[cfg(feature = "verus")]
 pub mod gateway;
 pub mod stable64;

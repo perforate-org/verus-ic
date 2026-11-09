@@ -43,12 +43,13 @@ pub fn write_read_on_page_zero(data: &[u8], dst: &mut [u8])
         data@.len() == dst@.len(),
         data@.len() as int <= 65536,
     ensures
-        forall |i: int| 0 <= i < data@.len() ==> final(dst)@[i] == data@[i],
+        forall |i: int| #![auto] 0 <= i < data@.len() ==> final(dst)@[i] == data@[i],
 {
     let (pages, Tracked(mut token)) = open(());
     let target = if pages >= 1 { pages } else { 1 };
+    let additional = target - pages;
     let ghost before = token;
-    grow(Tracked(&mut token), target);
+    grow(Tracked(&mut token), additional);
     proof { crate::stable64::grow_to_valid(before, token, target); }
     assert(valid(token));
     assert(token.pages == target);
@@ -92,18 +93,23 @@ pub fn read(Tracked(t): Tracked<&mut Mem>, dst: &mut [u8], offset: u64)
     crate::bridge::imp::read(dst, offset);
 }
 
-/// Grow to `new_pages` pages; returns the old page count and appends zeroed pages.
+/// Grow by `additional_pages` pages (the IC system API's delta form); returns the old page count.
+///
+/// Clients that want an absolute size compute the delta from `size`; the [`write_read_on_page_zero`]
+/// driver does exactly that.
 #[verifier::external_body]
-pub fn grow(Tracked(t): Tracked<&mut Mem>, new_pages: u64) -> (r: u64)
+pub fn grow(Tracked(t): Tracked<&mut Mem>, additional_pages: u64) -> (r: u64)
     requires
         valid(*old(t)),
-        old(t).pages as int <= new_pages as int,
-        new_pages as int <= max_pages(),
+        old(t).pages as int + additional_pages as int <= max_pages(),
     ensures
         r == old(t).pages,
-        *final(t) == grow_to(*old(t), new_pages).unwrap(),
+        *final(t) == grow_to(
+            *old(t),
+            (old(t).pages as int + additional_pages as int) as u64,
+        ).unwrap(),
 {
-    crate::bridge::imp::grow(new_pages)
+    crate::bridge::imp::grow(additional_pages)
 }
 
 /// Client: write `data` at `offset`, then read the same range into `dst` and return it.

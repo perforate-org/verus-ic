@@ -1,0 +1,17 @@
+[package]
+name = "verus-ic-runtime-canister"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+description = "Runtime fixture canister: thin handlers over the plain Stable64 v1 acceptance driver"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+verus-ic = { workspace = true }
+ic-cdk = "0.20"
+candid = "0.10"

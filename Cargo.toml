@@ -7,6 +7,8 @@ members = [
     "fixtures/verification",
     "examples/verified-update",
     "examples/verified-update-canister",
+    "fixtures/runtime-canister",
+    "fixtures/runtime",
 ]
 resolver = "2"
 

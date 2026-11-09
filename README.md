@@ -11,7 +11,10 @@ Plan 0001 is complete: mutation controls pass for the covered clauses and the cl
 recorded in `docs/evidence/2026-11-09-four-gates.md`. No tag is cut yet; Stable64 v1 (token-linked
 memory plus runtime fixture) is in progress, designed in
 [docs/design/stable64-v1.md](docs/design/stable64-v1.md) and tracked by plan 0002. The token API
-now exists (`--features verus`); the runtime fixture, mutation matrix and tag decision remain. Repository:
+exists (`--features verus`); one PocketIC fixture now exercises write/read/grow and a same-image
+upgrade against the release canister (it found and fixed a grow-semantics defect), and the mutation
+matrix covers the model and client clauses. The consumer guide, claim update and tag decision
+remain. Repository:
 `github.com/perforate-org/verus-ic` (private first). License: MIT OR Apache-2.0. The
 definition of what this crate does and what it brings is [docs/charter.md](docs/charter.md);
 the first implementation slice is [plans/0001-four-gates.md](plans/0001-four-gates.md).

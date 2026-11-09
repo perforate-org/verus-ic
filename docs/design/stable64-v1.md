@@ -81,10 +81,13 @@ pre-state.
 | `size(t) -> u64` | `valid(t@)` | `r == t@.pages` |
 | `write(t, data: &[u8], offset)` | `valid(t@)`, `offset + data@.len() <= t@.bytes.len()` | `t@ == write(old(t)@, offset, data@).unwrap()` |
 | `read(t, dst: &mut [u8], offset)` | `valid(t@)`, `offset + dst@.len() <= t@.bytes.len()` | `dst@ == read(old(t)@, offset, len).unwrap()`, `t@ == old(t)@` |
-| `grow(t, new_pages) -> u64` | `valid(t@)`, `old(t)@.pages <= new_pages <= max_pages()` | `r == old(t)@.pages`, `t@ == grow_to(old(t)@, new_pages).unwrap()` |
+| `grow(t, additional_pages) -> u64` | `valid(t@)`, `old(t)@.pages + additional_pages <= max_pages()` | `r == old(t)@.pages`, `t@ == grow_to(old(t)@, old(t)@.pages + additional_pages).unwrap()` |
 
-Trap and resource-exhaustion behaviour is outside these normal-return contracts. `grow` assumes the
-IC grants the request (resource sufficiency trust card); a `try_grow` variant is deferred.
+Trap and resource-exhaustion behaviour is outside these normal-return contracts. `grow` follows the
+IC system API and takes a **delta** (`ic0.stable64_grow(additional_pages)`); clients that want an
+absolute size compute `target - size()`, as the acceptance driver does. The model keeps the absolute
+form as `grow_to`. `grow` assumes the IC grants the request (resource sufficiency trust card); a
+`try_grow` variant is deferred.
 
 The wasm bodies call `imp`; the tracked wrapper is `#[verifier::external_body]`, so only the
 contract is checked against the effect. The same contract is the host backend's specification; host
@@ -144,3 +147,10 @@ The release forced three spelling decisions, recorded so they are not re-decided
 
 The acceptance driver `token::write_read_on_page_zero` is bounded to one page because it grows to at
 least one page; larger clients establish their bounds from `size` and their own layout.
+
+## Runtime conformance addendum (2026-11-09)
+
+The PocketIC fixture caught the bridge/host divergence described in
+`docs/evidence/2026-11-09-stable64-runtime.md`: the system API's grow is a delta, and the first
+implementation treated it as absolute. The delta form is now the single meaning in the bridge and
+token API; the absolute form exists only in the model (`grow_to`) and in the driver's computation.

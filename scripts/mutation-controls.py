@@ -55,6 +55,33 @@ MUTANTS = [
         "verus-ic-example-update",
     ),
     (
+        "grow-to-drops-zero-fill",
+        "crates/verus-ic/src/stable64.rs",
+        """        Some(Mem {
+            pages: new_pages,
+            bytes: mem.bytes + Seq::new(
+                ((new_pages as int - mem.pages as int) * (PAGE_BYTES as int)) as nat,
+                |_i: int| 0u8,
+            ),
+        })""",
+        "        Some(Mem { pages: new_pages, bytes: mem.bytes })",
+        "verus-ic",
+    ),
+    (
+        "write-then-read-wrong-offset",
+        "crates/verus-ic/src/token.rs",
+        "    read(Tracked(&mut *t), dst, offset);",
+        "    read(Tracked(&mut *t), dst, offset + 1);",
+        "verus-ic",
+    ),
+    (
+        "driver-skips-growth",
+        "crates/verus-ic/src/token.rs",
+        "    let additional = target - pages;",
+        "    let additional = 0;",
+        "verus-ic",
+    ),
+    (
         "async-returns-input",
         "examples/verified-update/src/lib.rs",
         """    add_one_checked(x)

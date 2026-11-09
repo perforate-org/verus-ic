@@ -23,8 +23,8 @@ pub(crate) mod imp {
             ic0::stable64_size()
         }
 
-        pub(super) fn grow(new_pages: u64) -> u64 {
-            ic0::stable64_grow(new_pages)
+        pub(super) fn grow(additional_pages: u64) -> u64 {
+            ic0::stable64_grow(additional_pages)
         }
 
         pub(super) fn read(dst: &mut [u8], offset: u64) {
@@ -53,10 +53,13 @@ pub(crate) mod imp {
             with_memory(|memory| (memory.len() / PAGE_BYTES) as u64)
         }
 
-        pub(super) fn grow(new_pages: u64) -> u64 {
+        pub(super) fn grow(additional_pages: u64) -> u64 {
             with_memory(|memory| {
                 let old_pages = (memory.len() / PAGE_BYTES) as u64;
-                memory.resize(new_pages as usize * PAGE_BYTES, 0);
+                memory.resize(
+                    (old_pages as usize + additional_pages as usize) * PAGE_BYTES,
+                    0,
+                );
                 old_pages
             })
         }
@@ -85,8 +88,8 @@ pub(crate) mod imp {
         sys::size()
     }
 
-    pub(crate) fn grow(new_pages: u64) -> u64 {
-        sys::grow(new_pages)
+    pub(crate) fn grow(additional_pages: u64) -> u64 {
+        sys::grow(additional_pages)
     }
 
     pub(crate) fn read(dst: &mut [u8], offset: u64) {
@@ -111,12 +114,15 @@ pub fn stable64_size() -> u64 {
     imp::size()
 }
 
-/// Grow stable memory so it has exactly `new_pages` pages; returns the previous page count.
+/// Grow stable memory by `additional_pages` pages; returns the previous page count.
+///
+/// This matches the IC system API (`ic0.stable64_grow` takes a delta, not an absolute size).
+/// Clients that want an absolute size compute `target - current_pages` from [`stable64_size`].
 ///
 /// Trust card: `stable64_grow`. The IC interface returns `-1` on failure; the `ic0` crate's safe
 /// wrapper aborts in that case, so this bridge models only normal returns.
-pub fn stable64_grow(new_pages: u64) -> u64 {
-    imp::grow(new_pages)
+pub fn stable64_grow(additional_pages: u64) -> u64 {
+    imp::grow(additional_pages)
 }
 
 /// Copy the selected stable-memory range into `dst`.
@@ -156,6 +162,7 @@ mod tests {
         assert_eq!(imp::grow(2), 0);
         assert_eq!(imp::size(), 2);
         assert_eq!(imp::grow(2), 2);
+        assert_eq!(imp::size(), 4);
     }
 
     #[test]
@@ -172,7 +179,7 @@ mod tests {
     fn growth_zero_fills_new_pages() {
         imp::reset_native_memory(1);
         imp::write(&[1, 2, 3], 0);
-        imp::grow(2);
+        imp::grow(1);
         let mut dst = [9u8; 3];
         imp::read(&mut dst, 65_536);
         assert_eq!(dst, [0u8; 3]);
