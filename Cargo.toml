@@ -1,0 +1,22 @@
+# verus-ic: Verus-verified, reusable primitives for Internet Computer stable memory
+# and canister boundaries. Independent of any consumer repository.
+[workspace]
+members = [
+    "crates/verus-ic",
+    "crates/verus-ic-stub",
+    "fixtures/verification",
+]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/perforate-org/verus-ic"
+authors = ["perforate-org contributors"]
+
+[workspace.dependencies]
+# Pinned one release behind the newest Verus release (14-day publish-age policy).
+vstd = "=0.0.0-2026-10-18-0147"
+verus-ic = { path = "crates/verus-ic", version = "0.1.0" }
+verus-ic-stub = { path = "crates/verus-ic-stub", version = "0.1.0" }

@@ -1,0 +1,23 @@
+[package]
+name = "verification-fixture"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+description = "Internal proof fixture: exercises verus-ic contracts across the crate boundary"
+publish = false
+
+[features]
+default = []
+verus = ["verus-ic/verus", "dep:vstd"]
+
+[dependencies]
+vstd = { workspace = true, optional = true }
+verus-ic = { workspace = true }
+
+[package.metadata.verus]
+verify = true
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(verus_only)'] }

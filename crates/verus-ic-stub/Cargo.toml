@@ -1,0 +1,13 @@
+[package]
+name = "verus-ic-stub"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+description = "No-op stand-ins for the Verus macros used by verus-ic, so the crate builds without the Verus toolchain"
+keywords = ["verus", "macros", "no-op"]
+categories = ["development-tools"]
+
+[lib]
+proc-macro = true

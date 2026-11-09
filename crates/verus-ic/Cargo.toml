@@ -1,0 +1,25 @@
+[package]
+name = "verus-ic"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+description = "Verus-verified, reusable primitives for Internet Computer stable memory and canister boundaries"
+keywords = ["internet-computer", "verus", "formal-verification", "stable-memory", "canister"]
+categories = ["development-tools", "wasm"]
+
+[features]
+default = []
+# Enables the real Verus macros and the vstd dependency for verification builds.
+verus = ["dep:vstd"]
+
+[dependencies]
+vstd = { workspace = true, optional = true }
+verus-ic-stub = { workspace = true }
+
+[package.metadata.verus]
+verify = true
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(verus_only)'] }

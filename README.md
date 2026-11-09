@@ -2,7 +2,8 @@
 
 **Verus-verified, reusable primitives for Internet Computer stable memory and canister boundaries.**
 
-Status: **charter and pinned toolchain.** No crate code or proof exists yet; the Verus stack is provisioned (see `docs/evidence/2026-11-09-stack-provisioning.md`). Repository:
+Status: **skeleton.** The workspace, the no-Verus build path and one proved primitive exist
+(see `docs/evidence/2026-11-09-skeleton.md`). The four gates are not started. Repository:
 `github.com/perforate-org/verus-ic` (private first). License: MIT OR Apache-2.0. The
 definition of what this crate does and what it brings is [docs/charter.md](docs/charter.md);
 the first implementation slice is [plans/0001-four-gates.md](plans/0001-four-gates.md).
@@ -57,15 +58,26 @@ tooling.
   map facade 6) are the comparison baseline, not a dependency.
 - **Verus**: an external pinned release, not a fork.
 
-## Layout (target)
+## Build and verify
+
+```sh
+# Ordinary build: stub macros erase specification and proof code; no Verus toolchain, no vstd.
+cargo build -p verus-ic
+
+# Proof replay with the pinned Verus release (plan 0001 gates the claims).
+bash scripts/setup-verus-stack.sh
+bash scripts/verus-0.2026.10.18 cargo verus verify -p verification-fixture --features verus
+```
+
+## Layout
 
 ```
-crates/verus-ic/            the library consumers depend on (release build needs no vstd)
-crates/verus-ic-macros/     handler-boundary macros (later)
-fixtures/verification/      proof translation, mutation controls (internal)
-fixtures/runtime/           PocketIC tests against hash-bound wasm (internal)
-examples/verified-update-canister/
-docs/                       charter, trust-ledger schema, consumer guide, evidence
+crates/verus-ic/            the library consumers depend on (default build needs no vstd)
+crates/verus-ic-stub/       no-op macros for the default build
+fixtures/verification/      cross-crate proof fixture (internal)
+fixtures/runtime/           PocketIC tests against hash-bound wasm (later)
+examples/                   one runnable consumer (later)
+docs/                       charter, prior art, use cases, trust-ledger schema, evidence
 plans/                      project plans (gitignored locally)
 .tools/                     pinned Verus stack (ignored)
 verif/                      generated proof output (ignored)
