@@ -1,0 +1,131 @@
+# Stable64 v1 design
+
+Status: frozen for plan 0002 (2026-11-09). Implementation evidence: plan 0002 steps and the dated
+`docs/evidence/` record. This document decides the token API; it does not claim the proofs yet.
+
+## Goal
+
+Make the proved Stable64 model usable by a verified canister client: one linear ghost token stands
+for the canister's stable memory, the trusted `ic0` bridge updates it, and clients get proved frame,
+read-back, growth and size guarantees over memory whose initial content is unknown.
+
+## Requirements
+
+1. No global ghost state (Verus has none): stable memory must be represented by a value.
+2. Linear ownership: no code path may duplicate or lose the representation of stable memory.
+3. Unknown initial content: reading the whole 64 KiB × pages memory at open time is not acceptable,
+   and an upgrade restarts the canister, so content must be opaque at acquisition.
+4. Target honesty: proofs must be about the code that runs on `wasm32`, while host tests exercise a
+   different effectful backend.
+5. Consumer honesty: ordinary `cargo build` users must not need `vstd`, Verus, or tokens.
+
+## Mechanism evidence
+
+Out of tree, on release `0.2026.10.18.7d82994`:
+
+- An attribute-style `#[verus_verify(external_body)]` function with
+  `#[verus_spec(with Tracked(t): Tracked<&mut u64> requires ... ensures ...)]` carries a tracked
+  parameter contract, and an attribute-style verified caller threads the token with `proof_decl!`
+  and `proof_with!`: `1 verified, 0 errors`.
+- The *returned-token* form (`with -> Tracked(t): ...`) is not usable from attribute-style callers
+  in this release: binding the returned tracked value in an attribute-style body is rejected.
+
+Consequence: the **token API is a `verus!` module** compiled only under `--features verus`. Tracked
+returns and `&mut Tracked<...>` parameters are ordinary Verus code there, and no attribute-style
+tracked-return binding is needed. Attribute-style remains only for token-free executable functions.
+
+## Architecture
+
+Three layers, with one effect implementation shared by both interfaces:
+
+| Layer | Contents | Compiled |
+| --- | --- | --- |
+| `stable64` (model) | `Mem`, `valid`, `size`, `read`, `write`, `grow`, lemmas | plain and verus builds; specs only under `verus` |
+| `token` (v1 API) | tracked token, acquisition, bridge wrappers with contracts, proved clients | only with `--features verus` |
+| `bridge` / `imp` (effects) | plain `stable64_*` API plus one shared `imp` effect body per operation | plain and verus builds |
+
+The `imp` functions are the single implementation of each effect (`ic0` on wasm, native backend on
+the host). The token wrappers and the plain wrappers both call them, so the effect is written once
+and only the interface differs.
+
+## Token
+
+`pub struct Mem` (model) is the token payload, carried as `Tracked<Mem>`.
+
+Invariant `token_inv(t: Tracked<Mem>)`: `valid(t@)` and `t@.bytes` is exactly the live stable
+memory's byte sequence. The second conjunct is the acquisition/effect trust card, not a proved fact.
+
+## Acquisition
+
+```rust
+pub fn open() -> (t: Tracked<Mem>)
+    ensures token_inv(t), t@.pages == spec_size();
+```
+
+`#[verifier::external_body]` on wasm: observe `stable64_size()` and build the token with that page
+count and an unconstrained byte sequence of the right length. On the host: same, from the native
+backend's page count.
+
+- Trust card: the created token's bytes are the live stable memory. On upgrade the canister restarts
+  and calls `open()` again; content is opaque, so no byte-level upgrade claim is made.
+- Clients that need their own persisted layout must validate it themselves; v1 provides no layout
+  helpers.
+
+## Operations
+
+All operate on `t: &mut Tracked<Mem>`; `@` denotes the token's model value and `old(...)` its
+pre-state.
+
+| Operation | Requires | Ensures |
+| --- | --- | --- |
+| `size(t) -> u64` | `valid(t@)` | `r == t@.pages` |
+| `write(t, data: &[u8], offset)` | `valid(t@)`, `offset + data@.len() <= t@.bytes.len()` | `t@ == write(old(t)@, offset, data@).unwrap()` |
+| `read(t, dst: &mut [u8], offset)` | `valid(t@)`, `offset + dst@.len() <= t@.bytes.len()` | `dst@ == read(old(t)@, offset, len).unwrap()`, `t@ == old(t)@` |
+| `grow(t, new_pages) -> u64` | `valid(t@)`, `old(t)@.pages <= new_pages <= max_pages()` | `r == old(t)@.pages`, `t@ == grow_to(old(t)@, new_pages).unwrap()` |
+
+Trap and resource-exhaustion behaviour is outside these normal-return contracts. `grow` assumes the
+IC grants the request (resource sufficiency trust card); a `try_grow` variant is deferred.
+
+The wasm bodies call `imp`; the tracked wrapper is `#[verifier::external_body]`, so only the
+contract is checked against the effect. The same contract is the host backend's specification; host
+tests check the backend against it.
+
+## Clients to prove (v1 acceptance surface)
+
+1. `write_then_read`: after `write`, `read` of the same range returns exactly those bytes.
+2. `write_frame`: bytes outside the written range are unchanged.
+3. `grow_prefix`: existing bytes survive growth.
+4. `grow_zero_fill`: appended bytes are zero.
+5. `size_matches_token`: `size(t) == len(t bytes) / 65536`.
+6. `grow_out_of_range_rejected`: requests above `max_pages()` are rejected by the precondition, and
+   the model's rejection lemma applies to the corresponding model call.
+
+## Public API
+
+- Plain (consumers, no Verus): `verus_ic::bridge::{stable64_size, stable64_grow, stable64_read,
+  stable64_write}` — unchanged from gate 2, token-free.
+- Verified (`--features verus`): `verus_ic::token::{open, size, read, write, grow, ...}` plus the
+  clients. Documented in `docs/consumer-guide.md`.
+- `verus-ic` stays attribute-style at the root; the token module uses native Verus syntax.
+
+## Failure and trust rules
+
+- Preconditions exclude out-of-bounds and unrepresentable arguments; such calls trap or abort in the
+  real canister and are outside the claim.
+- No `assume` in verified code. Every new trusted site (acquisition, two effect backends, grow
+  resource assumption) gets a trust card with an owner-visible assumption, dependents and test.
+- A client that holds the token but bypasses `ic0` by calling the raw bridge directly is outside the
+  claim; the guide states that stable memory must be reached only through the token API.
+
+## Claim (v1 target wording)
+
+Proved, per target (native and wasm): the model properties, the bridge contracts as assumptions,
+and the clients over opaque initial content. Trusted and named: the token mirrors live memory, the
+effect bodies implement their contracts (host backend tested), growth succeeds when required. Not
+proved: traps, resource exhaustion, Candid, executor, Wasm semantics, `ic-stable-structures`, map
+facade, upgrade layout validation.
+
+## Deferred
+
+`try_grow`, trap-explicit modelling, map facade, MemoryManager layout, upgrade/reopen content
+proofs, token-owned async handler, crates.io publishing.
