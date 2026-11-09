@@ -24,12 +24,15 @@ One serial test, `roundtrip_growth_and_upgrade_keep_stable_memory`:
   back through the real `ic0` path);
 - `pages()` is at least 1 after the driver;
 - `grow_to(2)` makes `pages()` equal 2;
-- after the upgrade with the same image, `pages()` is still 2 and `roundtrip` still round-trips:
-  stable memory persisted across the upgrade.
+- `read_at(0, 4)` returns `[1,2,3,4]` (the bytes written before the upgrade);
+- after the upgrade with the same image, `pages()` is still 2 and `read_at(0, 4)` still returns
+  `[1,2,3,4]` **without rewriting**, so written content persisted across the upgrade; `roundtrip`
+  then still round-trips.
 
-Artifact: `target/wasm32-unknown-unknown/release/verus_ic_runtime_canister.wasm`, 609,688 bytes,
-SHA-256 `572f7ee311fb7098cf7fe731318c27d6f5f92a81c52e66a3d43dc6ad9f3f9190`, exports
-`canister_query pages`, `canister_update grow_to`, `canister_update roundtrip`.
+Artifact: `target/wasm32-unknown-unknown/release/verus_ic_runtime_canister.wasm`, 614,001 bytes,
+SHA-256 `aceb56c9cfc4dc94da82d192fcfdaff8b9cf057e6405e0b383b235bb7649c3f9`, exports
+`canister_query pages`, `canister_update grow_to`, `canister_update roundtrip` and
+`canister_update read_at` (added by the proof audit).
 
 ## Conformance defect found by the fixture
 

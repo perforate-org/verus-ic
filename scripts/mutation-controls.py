@@ -55,16 +55,10 @@ MUTANTS = [
         "verus-ic-example-update",
     ),
     (
-        "grow-to-drops-zero-fill",
+        "grow-drops-zero-fill",
         "crates/verus-ic/src/stable64.rs",
-        """        Some(Mem {
-            pages: new_pages,
-            bytes: mem.bytes + Seq::new(
-                ((new_pages as int - mem.pages as int) * (PAGE_BYTES as int)) as nat,
-                |_i: int| 0u8,
-            ),
-        })""",
-        "        Some(Mem { pages: new_pages, bytes: mem.bytes })",
+        """                bytes: mem.bytes + Seq::new((added as int * (PAGE_BYTES as int)) as nat, |_i: int| 0u8),""",
+        "                bytes: mem.bytes,",
         "verus-ic",
     ),
     (

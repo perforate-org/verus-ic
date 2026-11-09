@@ -18,9 +18,18 @@ pub fn pages() -> u64 {
     verus_ic::bridge::stable64_size()
 }
 
+/// Read `len` bytes at `offset` from stable memory (fixture observation endpoint).
+#[ic_cdk::update]
+pub fn read_at(offset: u64, len: u64) -> Vec<u8> {
+    let mut out = vec![0u8; len as usize];
+    verus_ic::bridge::stable64_read(&mut out, offset);
+    out
+}
+
 /// Grow stable memory to `new_pages` pages (no-op when already larger).
 #[ic_cdk::update]
 pub fn grow_to(new_pages: u64) {
     let current = verus_ic::bridge::stable64_size();
-    verus_ic::bridge::stable64_grow(new_pages.saturating_sub(current));
+    let old = verus_ic::bridge::stable64_grow(new_pages.saturating_sub(current));
+    assert_ne!(old, u64::MAX, "stable64_grow was refused");
 }

@@ -14,8 +14,8 @@
 //! panic/trap and are outside every contract in this crate.
 
 pub(crate) mod imp {
-    /// Bytes in one IC stable-memory page (64 KiB).
-    pub(crate) const PAGE_BYTES: usize = 65_536;
+    /// Bytes in one IC stable-memory page (64 KiB), owned by the Stable64 model.
+    const PAGE_BYTES: usize = crate::stable64::PAGE_BYTES as usize;
 
     #[cfg(target_arch = "wasm32")]
     mod sys {
@@ -119,8 +119,10 @@ pub fn stable64_size() -> u64 {
 /// This matches the IC system API (`ic0.stable64_grow` takes a delta, not an absolute size).
 /// Clients that want an absolute size compute `target - current_pages` from [`stable64_size`].
 ///
-/// Trust card: `stable64_grow`. The IC interface returns `-1` on failure; the `ic0` crate's safe
-/// wrapper aborts in that case, so this bridge models only normal returns.
+/// Trust card: `stable64_grow`. The IC interface returns the previous page count on success and
+/// `-1` (represented as `u64::MAX` by the `ic0` crate) when the subnet refuses the growth; the
+/// bridge does not abort, so callers that require success must check for `u64::MAX`. The verified
+/// token wrapper treats a refusal as a trap instead of continuing with a stale token.
 pub fn stable64_grow(additional_pages: u64) -> u64 {
     imp::grow(additional_pages)
 }
@@ -157,6 +159,7 @@ mod tests {
 
     #[test]
     fn size_and_grow_round_trip() {
+        let _guard = crate::native_test_lock::LOCK.lock().unwrap();
         imp::reset_native_memory(0);
         assert_eq!(imp::size(), 0);
         assert_eq!(imp::grow(2), 0);
@@ -167,6 +170,7 @@ mod tests {
 
     #[test]
     fn write_then_read_same_range() {
+        let _guard = crate::native_test_lock::LOCK.lock().unwrap();
         imp::reset_native_memory(1);
         let data = [7u8, 8, 9, 10];
         imp::write(&data, 16);
@@ -177,6 +181,7 @@ mod tests {
 
     #[test]
     fn growth_zero_fills_new_pages() {
+        let _guard = crate::native_test_lock::LOCK.lock().unwrap();
         imp::reset_native_memory(1);
         imp::write(&[1, 2, 3], 0);
         imp::grow(1);

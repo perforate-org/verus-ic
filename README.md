@@ -12,8 +12,9 @@ recorded in `docs/evidence/2026-11-09-four-gates.md`. No tag is cut yet; Stable6
 memory plus runtime fixture) is in progress, designed in
 [docs/design/stable64-v1.md](docs/design/stable64-v1.md) and tracked by plan 0002. The token API
 exists (`--features verus`); one PocketIC fixture now exercises write/read/grow and a same-image
-upgrade against the release canister (it found and fixed a grow-semantics defect), and the mutation
-matrix covers the model and client clauses. The consumer guide, claim update and tag decision
+upgrade against the release canister (it found and fixed a grow-semantics defect), the mutation
+matrix covers the model and client clauses, and a post-defect proof audit re-checked every claim
+(see `docs/evidence/2026-11-09-proof-audit.md`). The consumer guide, claim update and tag decision
 remain. Repository:
 `github.com/perforate-org/verus-ic` (private first). License: MIT OR Apache-2.0. The
 definition of what this crate does and what it brings is [docs/charter.md](docs/charter.md);

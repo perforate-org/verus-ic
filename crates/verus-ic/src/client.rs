@@ -19,7 +19,11 @@ pub fn write_read_on_page_zero(data: &[u8], dst: &mut [u8]) {
     );
     assert!(data.len() <= 65_536, "the driver is bounded to one page");
     let pages = stable64_size();
-    stable64_grow(pages.max(1) - pages);
+    let refused = stable64_grow(pages.max(1) - pages) == u64::MAX;
+    assert!(
+        !refused,
+        "stable64_grow was refused; aborting instead of continuing"
+    );
     stable64_write(data, 0);
     stable64_read(dst, 0);
 }
@@ -31,6 +35,7 @@ mod tests {
 
     #[test]
     fn roundtrip_reads_back_written_bytes() {
+        let _guard = crate::native_test_lock::LOCK.lock().unwrap();
         reset_native_memory(0);
         let data = [1u8, 2, 3, 4];
         let mut dst = [0u8; 4];
@@ -40,6 +45,7 @@ mod tests {
 
     #[test]
     fn driver_grows_empty_memory_to_one_page() {
+        let _guard = crate::native_test_lock::LOCK.lock().unwrap();
         reset_native_memory(0);
         let data = [5u8; 8];
         let mut dst = [0u8; 8];

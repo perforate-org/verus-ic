@@ -96,7 +96,8 @@ pub fn read(Tracked(t): Tracked<&mut Mem>, dst: &mut [u8], offset: u64)
 /// Grow by `additional_pages` pages (the IC system API's delta form); returns the old page count.
 ///
 /// Clients that want an absolute size compute the delta from `size`; the [`write_read_on_page_zero`]
-/// driver does exactly that.
+/// driver does exactly that. A subnet refusal (`u64::MAX` from the bridge) traps the canister rather
+/// than letting clients continue with a token that no longer matches memory.
 #[verifier::external_body]
 pub fn grow(Tracked(t): Tracked<&mut Mem>, additional_pages: u64) -> (r: u64)
     requires
@@ -109,7 +110,11 @@ pub fn grow(Tracked(t): Tracked<&mut Mem>, additional_pages: u64) -> (r: u64)
             (old(t).pages as int + additional_pages as int) as u64,
         ).unwrap(),
 {
-    crate::bridge::imp::grow(additional_pages)
+    let old_pages = crate::bridge::imp::grow(additional_pages);
+    if old_pages == u64::MAX {
+        panic!("stable64_grow was refused; aborting instead of keeping a stale token");
+    }
+    old_pages
 }
 
 /// Client: write `data` at `offset`, then read the same range into `dst` and return it.

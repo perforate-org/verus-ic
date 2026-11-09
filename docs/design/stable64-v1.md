@@ -86,7 +86,7 @@ pre-state.
 Trap and resource-exhaustion behaviour is outside these normal-return contracts. `grow` follows the
 IC system API and takes a **delta** (`ic0.stable64_grow(additional_pages)`); clients that want an
 absolute size compute `target - size()`, as the acceptance driver does. The model keeps the absolute
-form as `grow_to`. `grow` assumes the IC grants the request (resource sufficiency trust card); a
+form as `grow_to`, defined in terms of `grow` so the growth rule has one encoding. `grow` assumes the IC grants the request (resource sufficiency trust card); a
 `try_grow` variant is deferred.
 
 The wasm bodies call `imp`; the tracked wrapper is `#[verifier::external_body]`, so only the

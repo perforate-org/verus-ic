@@ -43,6 +43,10 @@ fn roundtrip_growth_and_upgrade_keep_stable_memory() {
     let (pages,): (u64,) = query_candid(&pic, canister, "pages", ()).expect("pages");
     assert!(pages >= 1, "driver must grow empty memory, got {pages}");
 
+    let (read_back,): (Vec<u8>,) =
+        update_candid(&pic, canister, "read_at", (0u64, 4u64)).expect("read_at");
+    assert_eq!(read_back, vec![1, 2, 3, 4]);
+
     update_candid::<_, ()>(&pic, canister, "grow_to", (2u64,)).expect("grow_to");
     let (pages,): (u64,) = query_candid(&pic, canister, "pages", ()).expect("pages after grow");
     assert_eq!(pages, 2);
@@ -52,6 +56,13 @@ fn roundtrip_growth_and_upgrade_keep_stable_memory() {
 
     let (pages,): (u64,) = query_candid(&pic, canister, "pages", ()).expect("pages after upgrade");
     assert_eq!(pages, 2, "stable memory must persist across an upgrade");
+    let (read_back,): (Vec<u8>,) =
+        update_candid(&pic, canister, "read_at", (0u64, 4u64)).expect("read_at after upgrade");
+    assert_eq!(
+        read_back,
+        vec![1, 2, 3, 4],
+        "written bytes must persist across an upgrade"
+    );
 
     let (echo,): (Vec<u8>,) = update_candid(&pic, canister, "roundtrip", (vec![9u8, 8, 7, 6],))
         .expect("roundtrip after upgrade");

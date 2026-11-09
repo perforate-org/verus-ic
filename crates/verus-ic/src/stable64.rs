@@ -24,7 +24,7 @@ pub const PAGE_BYTES: u64 = 65536;
 ///
 /// The precondition bounds the input so the multiplication cannot overflow `u64`.
 #[verus_spec(r =>
-    requires pages < 1_000_000,
+    requires (pages as int) <= max_pages(),
     ensures  r as int == page_bytes_spec(pages),
 )]
 pub fn page_bytes(pages: u64) -> u64 {
@@ -107,14 +107,11 @@ pub open spec fn grow(mem: Mem, added: u64) -> Option<(u64, Mem)> {
 /// Successful growth to an absolute page count: the memory with zeroed pages appended, or `None`
 /// when the target is below the current size or above the byte capacity.
 pub open spec fn grow_to(mem: Mem, new_pages: u64) -> Option<Mem> {
-    if mem.pages as int <= new_pages as int && new_pages as int <= max_pages() {
-        Some(Mem {
-            pages: new_pages,
-            bytes: mem.bytes + Seq::new(
-                ((new_pages as int - mem.pages as int) * (PAGE_BYTES as int)) as nat,
-                |_i: int| 0u8,
-            ),
-        })
+    if mem.pages as int <= new_pages as int {
+        match grow(mem, (new_pages as int - mem.pages as int) as u64) {
+            Some((_old_pages, out)) => Some(out),
+            None => None,
+        }
     } else {
         None
     }
@@ -213,6 +210,9 @@ pub proof fn grow_to_valid(mem: Mem, out: Mem, new_pages: u64)
         out.pages == new_pages,
         out.bytes.len() == new_pages as int * (PAGE_BYTES as int),
 {
+    let added = (new_pages as int - mem.pages as int) as u64;
+    assert(grow(mem, added) == Some((mem.pages, out)));
+    grow_success_pages(mem, added, mem.pages, out);
 }
 
 /// Client: after a successful write, every written byte reads back and the frame outside the

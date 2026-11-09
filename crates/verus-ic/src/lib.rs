@@ -20,3 +20,11 @@ pub mod gateway;
 pub mod stable64;
 #[cfg(feature = "verus")]
 pub mod token;
+
+/// Serializes host tests that share the process-wide native stable-memory backend.
+#[cfg(all(test, not(target_arch = "wasm32")))]
+pub(crate) mod native_test_lock {
+    use std::sync::Mutex;
+
+    pub(crate) static LOCK: Mutex<()> = Mutex::new(());
+}
