@@ -131,9 +131,10 @@ Concrete user-facing scenarios and what each user still owns are in [use-cases.m
 One vertical chain end-to-end, not a broad API: **Stable64 write/read through the bridge,
 proved as a client, wrapped by the generated handler, and exercised by a PocketIC fixture.**
 Gate 1 (wasm target) passed on 2026-11-09: the pinned release verifies wasm-target `cfg` code, so
-the chain can be claimed per target. Gates 2–4 still decide whether the byte model, the unsafe
-helper and the handler boundary can be proved, and whether the proved helper reduces trusted sites
-relative to creusot-ic.
+the chain can be claimed per target. Gate 2 passed at model level: the Stable64 byte model and its
+frame/round-trip lemmas are proved natively and for wasm, with the `ic0` bindings behind named
+trust cards. The model-to-canister-state link (a ghost memory token) and runtime conformance are
+still open. Gates 3–4 decide the unsafe helper and the handler boundary.
 
 ## 9. Success criteria
 

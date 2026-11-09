@@ -11,4 +11,5 @@
 //!
 //! Current status: skeleton. Only [`stable64`] exists, with one proved arithmetic primitive.
 
+pub mod bridge;
 pub mod stable64;

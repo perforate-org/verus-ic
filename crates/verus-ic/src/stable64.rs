@@ -1,7 +1,12 @@
-//! Stable64 primitives.
+//! Stable64 primitives and the logical model they are verified against.
 //!
-//! Status: skeleton. `page_bytes` is an arithmetic smoke test for the proof pipeline; the real
-//! byte-transition model and its bridges arrive with the four-gate plan.
+//! The model is a mathematical page count plus byte sequence, matching the IC interface
+//! specification's Stable64 operations: `size` reports pages, `grow` appends zeroed pages or fails,
+//! and `read`/`write` act on half-open byte ranges of the existing bytes.
+//!
+//! Status: gate 2. The model and its lemmas are proved. [`crate::bridge`] carries the trusted
+//! bindings to the real canister API; the machine-checked link between the bridge and this model
+//! (a ghost memory token) is deferred to Stable64 v1.
 
 // Macro imports are per-module: real Verus macros under the `verus` feature, no-op stubs otherwise.
 #[cfg(not(feature = "verus"))]
@@ -11,13 +16,9 @@ use verus_ic_stub::*;
 #[allow(unused_imports)]
 use vstd::prelude::*;
 
-#[cfg(feature = "verus")]
-verus! {
-    /// Number of bytes in `pages` 64 KiB IC stable-memory pages, as a mathematical integer.
-    pub open spec fn page_bytes_spec(pages: u64) -> int {
-        pages as int * 65536
-    }
-}
+/// Bytes in one IC stable-memory page (64 KiB).
+#[cfg(not(feature = "verus"))]
+pub const PAGE_BYTES: u64 = 65536;
 
 /// Number of bytes in `pages` 64 KiB IC stable-memory pages.
 ///
@@ -27,7 +28,186 @@ verus! {
     ensures  r as int == page_bytes_spec(pages),
 )]
 pub fn page_bytes(pages: u64) -> u64 {
-    pages * 65536
+    pages * PAGE_BYTES
+}
+
+#[cfg(feature = "verus")]
+verus! {
+
+/// Bytes in one IC stable-memory page (64 KiB).
+pub const PAGE_BYTES: u64 = 65536;
+
+/// Bytes in one page, in specification arithmetic.
+pub open spec fn page_bytes_spec(pages: u64) -> int {
+    pages as int * (PAGE_BYTES as int)
+}
+
+/// Largest page count whose byte length still fits in a `u64` (floor(u64::MAX / 65536)).
+pub open spec fn max_pages() -> int {
+    (u64::MAX as int) / (PAGE_BYTES as int)
+}
+
+/// Logical Stable64 memory: a page count and the full byte sequence.
+pub struct Mem {
+    pub pages: u64,
+    pub bytes: Seq<u8>,
+}
+
+/// A memory value is well formed when its byte length is exactly `pages * 65536`.
+pub open spec fn valid(mem: Mem) -> bool {
+    0 <= mem.pages as int
+        && mem.pages as int <= max_pages()
+        && mem.bytes.len() == mem.pages as int * (PAGE_BYTES as int)
+}
+
+/// `stable64_size`: the current page count.
+pub open spec fn size(mem: Mem) -> u64 {
+    mem.pages
+}
+
+/// Normal-return `stable64_read`: the selected in-bounds range, or `None` when out of bounds.
+pub open spec fn read(mem: Mem, offset: u64, len: u64) -> Option<Seq<u8>> {
+    if 0 <= offset as int && offset as int + len as int <= mem.bytes.len() {
+        Some(mem.bytes.subrange(offset as int, offset as int + len as int))
+    } else {
+        None
+    }
+}
+
+/// Normal-return `stable64_write`: the memory with the range replaced, or `None` when out of bounds.
+pub open spec fn write(mem: Mem, offset: u64, data: Seq<u8>) -> Option<Mem> {
+    if 0 <= offset as int && offset as int + data.len() <= mem.bytes.len() {
+        Some(Mem {
+            pages: mem.pages,
+            bytes: mem.bytes.subrange(0, offset as int)
+                + data
+                + mem.bytes.subrange(offset as int + data.len(), mem.bytes.len() as int),
+        })
+    } else {
+        None
+    }
+}
+
+/// Successful `stable64_grow`: the old page count and the memory with zeroed pages appended.
+/// Failure is `None` and leaves the memory unchanged (the caller keeps its value).
+pub open spec fn grow(mem: Mem, added: u64) -> Option<(u64, Mem)> {
+    if 0 <= added as int && mem.pages as int + added as int <= max_pages() {
+        Some((
+            mem.pages,
+            Mem {
+                pages: (mem.pages as int + added as int) as u64,
+                bytes: mem.bytes + Seq::new((added as int * (PAGE_BYTES as int)) as nat, |_i: int| 0u8),
+            },
+        ))
+    } else {
+        None
+    }
+}
+
+/// A successful write preserves the page count.
+pub proof fn write_preserves_pages(mem: Mem, offset: u64, data: Seq<u8>)
+    requires valid(mem), write(mem, offset, data) is Some
+    ensures write(mem, offset, data).unwrap().pages == mem.pages
+{
+}
+
+/// A successful write preserves the byte length.
+pub proof fn write_preserves_len(mem: Mem, offset: u64, data: Seq<u8>)
+    requires valid(mem), write(mem, offset, data) is Some, offset as int + data.len() <= mem.bytes.len()
+    ensures write(mem, offset, data).unwrap().bytes.len() == mem.bytes.len()
+{
+}
+
+/// Bytes before the written range are unchanged.
+pub proof fn write_frame_before(mem: Mem, offset: u64, data: Seq<u8>, i: int)
+    requires
+        valid(mem),
+        write(mem, offset, data) is Some,
+        0 <= i < offset as int,
+    ensures
+        write(mem, offset, data).unwrap().bytes[i] == mem.bytes[i]
+{
+}
+
+/// Bytes after the written range are unchanged.
+pub proof fn write_frame_after(mem: Mem, offset: u64, data: Seq<u8>, i: int)
+    requires
+        valid(mem),
+        write(mem, offset, data) is Some,
+        offset as int + data.len() <= i < mem.bytes.len(),
+    ensures
+        write(mem, offset, data).unwrap().bytes[i] == mem.bytes[i]
+{
+}
+
+/// Reading the written range returns exactly the written bytes (per-index form).
+pub proof fn write_read_back(mem: Mem, offset: u64, data: Seq<u8>, i: int)
+    requires
+        valid(mem),
+        write(mem, offset, data) is Some,
+        0 <= i < data.len(),
+    ensures
+        read(write(mem, offset, data).unwrap(), offset, data.len() as u64).unwrap()[i] == data[i]
+{
+}
+
+/// A successful grow returns the old page count and adds exactly `added` pages.
+pub proof fn grow_success_pages(mem: Mem, added: u64, out_pages: u64, out: Mem)
+    requires valid(mem), grow(mem, added) == Some((out_pages, out))
+    ensures out_pages == mem.pages, out.pages as int == mem.pages as int + added as int
+{
+}
+
+/// A successful grow preserves every existing byte (per-index form).
+pub proof fn grow_prefix(mem: Mem, added: u64, out_pages: u64, out: Mem, i: int)
+    requires
+        valid(mem),
+        grow(mem, added) == Some((out_pages, out)),
+        0 <= i < mem.bytes.len(),
+    ensures
+        out.bytes[i] == mem.bytes[i]
+{
+}
+
+/// A successful grow appends zeroed bytes (per-index form).
+pub proof fn grow_zero_fill(mem: Mem, added: u64, out_pages: u64, out: Mem, i: int)
+    requires
+        valid(mem),
+        grow(mem, added) == Some((out_pages, out)),
+        mem.bytes.len() <= i < out.bytes.len(),
+    ensures
+        out.bytes[i] == 0u8
+{
+}
+
+/// A grow that would exceed the byte capacity fails and leaves the caller's value untouched.
+pub proof fn grow_rejected(mem: Mem, added: u64)
+    requires valid(mem), max_pages() < mem.pages as int + added as int
+    ensures grow(mem, added) is None
+{
+}
+
+/// Client: after a successful write, every written byte reads back and the frame outside the
+/// range is unchanged (universally quantified form).
+pub proof fn write_then_read_roundtrip(mem: Mem, offset: u64, data: Seq<u8>)
+    requires valid(mem), write(mem, offset, data) is Some
+    ensures
+        forall |i: int|
+            0 <= i < data.len() ==> #[trigger] read(
+                write(mem, offset, data).unwrap(),
+                offset,
+                data.len() as u64,
+            ).unwrap()[i] == data[i],
+{
+    assert forall |i: int| 0 <= i < data.len() implies #[trigger] read(
+        write(mem, offset, data).unwrap(),
+        offset,
+        data.len() as u64,
+    ).unwrap()[i] == data[i] by {
+        write_read_back(mem, offset, data, i);
+    }
+}
+
 }
 
 #[cfg(test)]
@@ -36,6 +216,7 @@ mod tests {
 
     #[test]
     fn one_page_is_64_kib() {
+        assert_eq!(PAGE_BYTES, 65_536);
         assert_eq!(page_bytes(1), 65_536);
     }
 

@@ -22,4 +22,21 @@ proof fn page_bytes_spec_is_64k() {
     assert(verus_ic::stable64::page_bytes_spec(1) == 65536);
 }
 
+/// A downstream proof can consume the Stable64 model lemmas: after a successful write, reading
+/// the written range returns exactly the written bytes.
+proof fn model_roundtrip(mem: verus_ic::stable64::Mem, offset: u64, data: Seq<u8>)
+    requires
+        verus_ic::stable64::valid(mem),
+        verus_ic::stable64::write(mem, offset, data) is Some,
+    ensures
+        forall |i: int|
+            0 <= i < data.len() ==> #[trigger] verus_ic::stable64::read(
+                verus_ic::stable64::write(mem, offset, data).unwrap(),
+                offset,
+                data.len() as u64,
+            ).unwrap()[i] == data[i],
+{
+    verus_ic::stable64::write_then_read_roundtrip(mem, offset, data);
+}
+
 }
