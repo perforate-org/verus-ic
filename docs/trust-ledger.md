@@ -18,6 +18,7 @@ model; the runtime fixture that exercises them is not written yet, so their test
 | `bridge::stable64_write` | In-bounds normal return replaces exactly `data.len()` bytes at `offset` and leaves every other byte unchanged; out-of-bounds calls trap. | `stable64::write`, and therefore every model frame/round-trip lemma. | Planned runtime fixture. |
 | Pinned toolchain (`verus-ic` CI, release `0.2026.10.18.7d82994`) | Verus, its pinned rustc 1.99.1, Z3, and `vstd` 0.0.0-2026-10-18-0147 check what the project claims. | Every proved item. | Proof replay in CI; wasm-target discriminator re-run on upgrades (`docs/upgrade-checklist.md`). |
 | `ic0` 1.2.0 | The safe wrappers around the IC system API have the signatures and normal-return behaviour used by the bridge. | The bridge bodies on `wasm32`. | Planned runtime fixture. |
+| `verus-ic-example-canister` handlers | `#[ic_cdk::update]` wrappers only decode Candid, poll the future and return the value; the generated export wrappers contain panic paths that Verus cannot discharge, so they stay unverified by design. | The canister's exported behaviour; the verified logic contract is on the other side of the call. | Wasm build plus `ic-wasm info` export inspection (2026-11-09); PocketIC runtime test planned. |
 
 ## Known gap (gate 2)
 

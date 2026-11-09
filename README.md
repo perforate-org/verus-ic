@@ -2,10 +2,12 @@
 
 **Verus-verified, reusable primitives for Internet Computer stable memory and canister boundaries.**
 
-Status: **gates 1–3.** The workspace and the no-Verus build path exist; wasm-target verification
+Status: **gates 1–4.** The workspace and the no-Verus build path exist; wasm-target verification
 works; the Stable64 byte model and its frame/round-trip lemmas are proved natively and for wasm; an
-unsafe byte-copy helper is proved with zero trusted declarations. The `ic0` bindings are trusted
-(see `docs/trust-ledger.md`) and not yet linked to the model. Gate 4 is not started. Repository:
+unsafe byte-copy helper is proved with zero trusted declarations; a verified async entry point has a
+proved total contract while the thin `#[ic_cdk::update]` wrapper is isolated in an unverified crate.
+The `ic0` bindings are trusted (see `docs/trust-ledger.md`) and not yet linked to the model.
+Mutation controls and the integrated evidence record remain. Repository:
 `github.com/perforate-org/verus-ic` (private first). License: MIT OR Apache-2.0. The
 definition of what this crate does and what it brings is [docs/charter.md](docs/charter.md);
 the first implementation slice is [plans/0001-four-gates.md](plans/0001-four-gates.md).

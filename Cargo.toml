@@ -5,6 +5,8 @@ members = [
     "crates/verus-ic",
     "crates/verus-ic-stub",
     "fixtures/verification",
+    "examples/verified-update",
+    "examples/verified-update-canister",
 ]
 resolver = "2"
 

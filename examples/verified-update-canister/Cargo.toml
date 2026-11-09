@@ -1,0 +1,17 @@
+[package]
+name = "verus-ic-example-canister"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+description = "Example canister: thin ic-cdk handlers over the verified logic crate"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+verus-ic-example-update = { path = "../verified-update" }
+ic-cdk = "0.20"
+candid = "0.10"
