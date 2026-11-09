@@ -9,7 +9,11 @@
 //! - **Verification** (`--features verus` with the pinned Verus release): the real macros from
 //!   `vstd` are used and `cargo verus verify` checks every contract.
 //!
-//! Current status: skeleton. Only [`stable64`] exists, with one proved arithmetic primitive.
+//! Current status: gates 1–3 of plan 0001. `page_bytes` and the Stable64 byte model are proved;
+//! [`gateway`] proves one unsafe byte-copy helper with no trusted declarations; [`bridge`] holds the
+//! trusted `ic0` boundary.
 
 pub mod bridge;
+#[cfg(feature = "verus")]
+pub mod gateway;
 pub mod stable64;

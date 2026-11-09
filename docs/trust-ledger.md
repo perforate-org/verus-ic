@@ -24,3 +24,11 @@ model; the runtime fixture that exercises them is not written yet, so their test
 The bridge and the model are connected only by this ledger, not by a machine-checked ghost memory
 token. Stable64 v1 must introduce that token (a tracked permission over the canister's stable
 memory) so that a client's proof can speak about the real memory rather than a `Mem` value.
+
+## Gate 3 result (2026-11-09)
+
+The unsafe byte-copy helper `gateway::copy_bytes` is **proved** (native and wasm, `13 verified,
+0 errors`) and carries **no** verifier trust annotation. Consequently the ledger's only trusted
+sites remain the four `ic0` bridge cards above plus the pinned toolchain; the pointer glue that
+Creusot could not verify is no longer trusted. This is a class result for one fixed-size block
+copy, not a proved full gateway.

@@ -134,7 +134,8 @@ Gate 1 (wasm target) passed on 2026-11-09: the pinned release verifies wasm-targ
 the chain can be claimed per target. Gate 2 passed at model level: the Stable64 byte model and its
 frame/round-trip lemmas are proved natively and for wasm, with the `ic0` bindings behind named
 trust cards. The model-to-canister-state link (a ghost memory token) and runtime conformance are
-still open. Gates 3–4 decide the unsafe helper and the handler boundary.
+still open. Gate 3 proved one unsafe byte-copy helper with zero trusted declarations; the full
+scoped gateway remains Stable64 v1 work. Gate 4 decides the handler boundary.
 
 ## 9. Success criteria
 
