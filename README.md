@@ -2,7 +2,7 @@
 
 **Verus-verified, reusable primitives for Internet Computer stable memory and canister boundaries.**
 
-Status: **charter only.** No code, toolchain or proof exists in this project yet. Repository:
+Status: **charter and pinned toolchain.** No crate code or proof exists yet; the Verus stack is provisioned (see `docs/evidence/2026-11-09-stack-provisioning.md`). Repository:
 `github.com/perforate-org/verus-ic` (private first). License: MIT OR Apache-2.0. The
 definition of what this crate does and what it brings is [docs/charter.md](docs/charter.md);
 the first implementation slice is [plans/0001-four-gates.md](plans/0001-four-gates.md).
