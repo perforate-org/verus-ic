@@ -53,3 +53,13 @@ build, cached afterwards; it builds on stable Rust 1.100 and on the Gleaph night
 
 Unchanged from the single-live-guard record, except that the guard's `Drop` is now compiled and
 exercised in host builds instead of being code-inspected only.
+
+## Follow-up: the guard carries `valid` (2026-12-01)
+
+Wiring Gleaph's `vector-core` to the guard showed that every operation required `valid(mem@)`,
+so a client had to carry it, and a client that kept the guard in a struct with its own type
+invariant was rejected by Verus (taking `&mut` of such a field needs `no_unwind` callees).
+`StableMemory` now has the type invariant `valid(self.mem@)`: the effects and the verified methods
+no longer require `valid`, the verified methods obtain it with `use_type_invariant`, and `pages()`
+became a verified wrapper whose postcondition also states `valid(self@)`. `verus-ic` 22 verified
+(the private `size` effect is new), 0 errors on both targets.

@@ -52,6 +52,12 @@ impl View for StableMemory {
 }
 
 impl StableMemory {
+    /// Every guard's view is a well-formed Stable64 memory, so clients never carry `valid`.
+    #[verifier::type_invariant]
+    spec fn inv(self) -> bool {
+        valid(self.mem@)
+    }
+
     /// Acquire the guard.
     ///
     /// The page count is observed from the bridge (use [`StableMemory::pages`]); the byte content
@@ -73,9 +79,21 @@ impl StableMemory {
     pub fn close(self) {
     }
 
-    /// Current page count.
-    #[verifier::external_body]
+    /// Current page count. Also states that the view is well formed, which clients can use
+    /// for byte-length arithmetic (`bytes.len() == pages * 65536`).
     pub fn pages(&self) -> (r: u64)
+        ensures
+            r == self@.pages,
+            valid(self@),
+    {
+        proof {
+            use_type_invariant(self);
+        }
+        self.size()
+    }
+
+    #[verifier::external_body]
+    fn size(&self) -> (r: u64)
         ensures
             r == self@.pages,
     {
@@ -86,7 +104,6 @@ impl StableMemory {
     #[verifier::external_body]
     pub fn write(&mut self, data: &[u8], offset: u64)
         requires
-            valid(old(self)@),
             offset as int + data@.len() <= old(self)@.bytes.len(),
         ensures
             final(self)@ == model_write(old(self)@, offset, data@).unwrap(),
@@ -98,7 +115,6 @@ impl StableMemory {
     #[verifier::external_body]
     pub fn read(&self, dst: &mut [u8], offset: u64)
         requires
-            valid(self@),
             offset as int + old(dst)@.len() <= self@.bytes.len(),
         ensures
             final(dst)@ == model_read(self@, offset, old(dst)@.len() as u64).unwrap(),
@@ -115,7 +131,6 @@ impl StableMemory {
     #[verifier::external_body]
     pub fn grow(&mut self, additional_pages: u64) -> (r: u64)
         requires
-            valid(old(self)@),
             old(self)@.pages as int + additional_pages as int <= max_pages(),
         ensures
             r == old(self)@.pages,
@@ -134,7 +149,6 @@ impl StableMemory {
     /// Grow to at least `target` pages; a no-op when memory is already that large.
     pub fn ensure_pages(&mut self, target: u64)
         requires
-            valid(old(self)@),
             target as int <= max_pages(),
         ensures
             valid(final(self)@),
@@ -143,6 +157,9 @@ impl StableMemory {
             final(self)@.bytes.subrange(0, old(self)@.bytes.len() as int) == old(self)@.bytes,
             words(final(self)@).subrange(0, words(old(self)@).len() as int) == words(old(self)@),
     {
+        proof {
+            use_type_invariant(&*self);
+        }
         let pages = self.pages();
         if pages < target {
             let ghost before = self@;
@@ -173,11 +190,13 @@ impl StableMemory {
     /// Read aligned word `i` of the word view (`stable64::words`, a specification function).
     pub fn read_word(&self, i: u64) -> (r: u32)
         requires
-            valid(self@),
             4 * i as int + 4 <= self@.bytes.len(),
         ensures
             r == words(self@)[i as int],
     {
+        proof {
+            use_type_invariant(self);
+        }
         let mut buf = [0u8; 4];
         self.read(&mut buf, 4 * i);
         let r = (buf[0] as u32) | ((buf[1] as u32) << 8u32) | ((buf[2] as u32) << 16u32) | ((
@@ -194,13 +213,15 @@ impl StableMemory {
     /// Write aligned word `i`: the word view changes at `i` only and the page count is unchanged.
     pub fn write_word(&mut self, i: u64, v: u32)
         requires
-            valid(old(self)@),
             4 * i as int + 4 <= old(self)@.bytes.len(),
         ensures
             valid(final(self)@),
             final(self)@.pages == old(self)@.pages,
             words(final(self)@) == words(old(self)@).update(i as int, v),
     {
+        proof {
+            use_type_invariant(&*self);
+        }
         let buf = [v as u8, (v >> 8u32) as u8, (v >> 16u32) as u8, (v >> 24u32) as u8];
         let ghost before = self@;
         self.write(&buf, 4 * i);
@@ -244,13 +265,15 @@ impl StableMemory {
     /// The bytes read back are exactly the bytes written, and the view takes the write transition.
     pub fn write_then_read(&mut self, data: &[u8], offset: u64, dst: &mut [u8])
         requires
-            valid(old(self)@),
             offset as int + data@.len() <= old(self)@.bytes.len(),
             data@.len() == old(dst)@.len(),
         ensures
             forall |i: int| 0 <= i < data@.len() ==> #[trigger] final(dst)@[i] == data@[i],
             final(self)@ == model_write(old(self)@, offset, data@).unwrap(),
     {
+        proof {
+            use_type_invariant(&*self);
+        }
         let ghost before = self@;
         self.write(data, offset);
         self.read(dst, offset);

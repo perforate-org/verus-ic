@@ -84,7 +84,9 @@ fn store_marker() {
 ```
 
 `mem@` is the guard's model value (`stable64::Mem`); every operation's contract is stated against
-it. The guard is zero-sized at run time.
+it. The guard is zero-sized at run time. It carries `valid(mem@)` as a type invariant, so no
+operation asks the caller for it; `mem.pages()` also returns it for byte-length arithmetic
+(`mem@.bytes.len() == pages * 65536`).
 
 Word access: `stable64::words(mem@)` views memory as aligned little-endian `u32` words (word `i` is
 bytes `4i..4i+4`). `mem.read_word(i)` returns `words(mem@)[i]`, and `mem.write_word(i, v)` leaves
