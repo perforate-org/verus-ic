@@ -51,4 +51,19 @@ fn token_roundtrip() {
     assert(dst@[3] == data@[3]);
 }
 
+
+/// Cross-crate guard client: open, size to one page, write and read back; the guard is released
+/// when it goes out of scope.
+fn guard_roundtrip() {
+    let mut mem = verus_ic::token::StableMemory::open();
+    mem.ensure_pages(1);
+    let mut dst = [0u8; 2];
+    mem.write_then_read(&[7u8, 8], 10, &mut dst);
+    assert(dst@[0] == 7u8 && dst@[1] == 8u8);
+    mem.write(&[9u8], 10);
+    let mut one = [0u8; 1];
+    mem.read(&mut one, 10);
+    assert(one@[0] == 9u8);
+}
+
 }

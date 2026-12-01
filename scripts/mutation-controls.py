@@ -64,15 +64,22 @@ MUTANTS = [
     (
         "write-then-read-wrong-offset",
         "crates/verus-ic/src/token.rs",
-        "    read(Tracked(&mut *t), dst, offset);",
-        "    read(Tracked(&mut *t), dst, offset + 1);",
+        "        self.read(dst, offset);",
+        "        self.read(dst, offset + 1);",
         "verus-ic",
     ),
     (
         "driver-skips-growth",
         "crates/verus-ic/src/token.rs",
-        "    let additional = target - pages;",
-        "    let additional = 0;",
+        "    mem.ensure_pages(1);",
+        "    mem.ensure_pages(0);",
+        "verus-ic",
+    ),
+    (
+        "ensure-pages-never-grows",
+        "crates/verus-ic/src/token.rs",
+        "        if pages < target {",
+        "        if false {",
         "verus-ic",
     ),
     (

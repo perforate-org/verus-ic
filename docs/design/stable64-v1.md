@@ -154,3 +154,17 @@ The PocketIC fixture caught the bridge/host divergence described in
 `docs/evidence/2026-11-09-stable64-runtime.md`: the system API's grow is a delta, and the first
 implementation treated it as absolute. The delta form is now the single meaning in the bridge and
 token API; the absolute form exists only in the model (`grow_to`) and in the driver's computation.
+
+## Single-live-guard addendum (2026-11-23)
+
+Requirement 2 (no duplicated representation) was not enforced: `token::open` could be called twice,
+and a verified client then proved a read-back that the runtime contradicts. The token functions are
+replaced by an RAII guard, `token::StableMemory`: it holds the `Tracked<Mem>` in a private field,
+exposes it as its view, and its `Drop` releases a live flag that `open` checks. A token can no longer
+outlive or escape its guard, a later message simply opens a new guard, and the plain bridge's
+mutators trap while a guard is live. `read` takes `&self`; `ensure_pages` (absolute target) and
+`close(self)` (early release, since verified code cannot call `core::mem::drop`) are added. The
+verifier cannot see the flag, so a client that opens twice still verifies; the second `open` has no
+normal return, which keeps every normal-return claim true. Evidence:
+`docs/evidence/2026-11-23-single-live-token.md`. The operation table above describes the
+pre-guard token functions; the contracts are unchanged except that they are stated on `self@`.

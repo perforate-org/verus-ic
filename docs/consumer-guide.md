@@ -11,8 +11,8 @@ A verified core for Internet Computer stable memory:
 - a proved Stable64 **model** (page count plus byte sequence, write frame/read-back, delta growth
   with zero-fill and rejection, addressability bound);
 - a **trusted, tested bridge** to `ic0` on wasm and to a `Mutex<Vec<u8>>` mock on the host;
-- a **token API** (`--features verus`) that threads a linear ghost token through the bridge and
-  proves client behaviour;
+- a **verified memory guard** (`--features verus`, `token::StableMemory`) that carries a linear
+  ghost token, releases itself on drop, and proves client behaviour;
 - a **plain acceptance driver** for release builds (the dual-interface mirror of the verified
   driver);
 - proof, host-test, PocketIC and mutation evidence, with every assumption in `docs/trust-ledger.md`.
@@ -55,6 +55,7 @@ Rules:
 - One page is 65,536 bytes; memory persists across upgrades.
 - Stable memory must have a **single owner**: do not mix this bridge with another stable-memory
   library in the same canister.
+- `stable64_write` and `stable64_grow` trap while a verified guard (`token::StableMemory`) is live.
 - The plain driver `verus_ic::client::write_read_on_page_zero(data, dst)` requires equal lengths and
   at most 64 KiB; it grows to at least one page and aborts if growth is refused.
 
@@ -76,31 +77,41 @@ vstd = { version = "=0.0.0-2026-10-18-0147", optional = true }
 
 ```rust
 use vstd::prelude::*;
-use verus_ic::token;
+use verus_ic::token::StableMemory;
 
 verus! {
 
 fn store_marker() {
-    let (pages, Tracked(mut mem)) = token::open(());
-    let target = if pages >= 1 { pages } else { 1 };
-    let additional = target - pages;
-    grow(Tracked(&mut mem), additional);          // aborts on refusal
+    let mut mem = StableMemory::open();         // traps if another guard is live
+    mem.ensure_pages(1);                        // grows only if needed; aborts on refusal
     let mut read_back = [0u8; 4];
-    token::write_then_read(Tracked(&mut mem), &[1u8, 2, 3, 4], 0, &mut read_back);
+    mem.write_then_read(&[1u8, 2, 3, 4], 0, &mut read_back);
     assert(read_back@[0] == 1);
-}
+}                                               // guard released here (Drop)
 
 }
 ```
 
+`mem@` is the guard's model value (`stable64::Mem`); every operation's contract is stated against
+it. The guard is zero-sized at run time.
+
 Rules:
 
-- Thread the token linearly; every stable-memory effect goes through the token API. Do not call the
-  plain bridge while holding a token, and do not let unverified code mutate stable memory behind it
-  (the proofs stay true, but the token becomes stale).
-- `open(())` observes the page count; content is opaque, so after an upgrade re-acquire the token and
-  validate your own layout.
-- `grow` is a delta; a refused grow traps rather than continuing.
+- **One guard at a time.** `StableMemory::open()` traps if a guard is already live; the guard is
+  released when it goes out of scope, or earlier with `mem.close()` (verified code cannot call
+  `core::mem::drop` in the pinned Verus release). A second `open` while a guard is live still
+  verifies, but it never returns normally, so no claim is made about the code after it.
+  `token::write_read_on_page_zero` opens its own guard, so do not call it while holding one.
+- **Release before the message ends.** A guard that is leaked (`mem::forget`, or stored and never
+  dropped) leaves the live flag set, and every later `open` or plain mutation traps until the next
+  upgrade or reinstall. A trapped message rolls the flag back.
+- Every stable-memory effect goes through the guard. While a guard is live, the plain
+  `stable64_write` and `stable64_grow` trap (plain reads are allowed). Other stable-memory libraries
+  are not checked: do not let them mutate stable memory behind the guard.
+- `open()` observes nothing about content; after an upgrade, open a guard and validate your own
+  layout. `mem.pages()` returns the page count.
+- `grow` is a delta (`ensure_pages` takes an absolute target); a refused grow traps rather than
+  continuing.
 - Preconditions (bounds, capacity, one-page driver bound) are proof obligations for your code, not
   runtime checks.
 
@@ -112,7 +123,7 @@ bash scripts/verus-0.2026.10.18 cargo verus verify -p verus-ic --features verus
 bash scripts/verus-0.2026.10.18 cargo verus verify -p verus-ic --features verus --target wasm32-unknown-unknown
 ```
 
-Expected proof inventory: `verus-ic` 16 verified, `verification-fixture` 4 verified, 0 errors, on
+Expected proof inventory: `verus-ic` 18 verified, `verification-fixture` 5 verified, 0 errors, on
 both targets. `--target wasm32-unknown-unknown` is not documented by Verus but is exercised here
 (gate 1).
 
@@ -120,16 +131,19 @@ both targets. `--target wasm32-unknown-unknown` is not documented by Verus but i
 
 Relied on (proved per target, relative to the contracts):
 
-- model properties and client contracts listed in `docs/evidence/2026-11-09-v1-claim.md`.
+- model properties and client contracts listed in `docs/evidence/2026-11-09-v1-claim.md`, with the guard
+  API that replaced the token functions (`docs/evidence/2026-11-23-single-live-token.md`).
 
 Trusted (cards in `docs/trust-ledger.md`):
 
-- the token mirrors live stable memory;
-- the five `external_body` effect wrappers implement their contracts (wasm `ic0`; host backend
-  trusted-and-tested);
+- the guard's view mirrors live stable memory;
+- the five `external_body` guard operations (`open`, `pages`, `read`, `write`, `grow`) implement
+  their contracts, and `open` with the guard's `Drop` keeps at most one guard live (wasm `ic0`; host
+  backend trusted-and-tested);
 - a grow satisfying the preconditions is granted (otherwise it traps);
 - the `ic0` crate and vstd's raw-pointer model;
-- no other stable-memory writer exists while a token is held.
+- no stable-memory writer outside this crate exists while a guard is held (writes through this
+  crate's plain bridge trap).
 
 Not claimed:
 
