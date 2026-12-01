@@ -111,6 +111,31 @@ pub(crate) mod imp {
         }
     }
 
+    // The u32 slice effects below read the slice's memory as bytes; that is each element's
+    // little-endian encoding only on a little-endian target.
+    #[cfg(not(target_endian = "little"))]
+    compile_error!("verus-ic's u32 slice effects assume a little-endian target");
+
+    /// Read `dst.len() * 4` bytes at `offset` straight into `dst`.
+    pub(crate) fn read_u32s(dst: &mut [u32], offset: u64) {
+        // SAFETY: every bit pattern is a valid `u32`, `u8` has alignment 1, and the byte view
+        // covers exactly the slice's memory, which `dst` borrows exclusively for this call.
+        let bytes = unsafe {
+            core::slice::from_raw_parts_mut(dst.as_mut_ptr().cast::<u8>(), core::mem::size_of_val(dst))
+        };
+        read(bytes, offset);
+    }
+
+    /// Write the bytes of `src` at `offset`.
+    pub(crate) fn write_u32s(src: &[u32], offset: u64) {
+        // SAFETY: as in `read_u32s`, the byte view covers exactly the slice's memory; it is only
+        // read here.
+        let bytes = unsafe {
+            core::slice::from_raw_parts(src.as_ptr().cast::<u8>(), core::mem::size_of_val(src))
+        };
+        write(bytes, offset);
+    }
+
     pub(crate) fn size() -> u64 {
         sys::size()
     }
@@ -229,6 +254,25 @@ mod tests {
 
     fn panics(f: impl FnOnce() + std::panic::UnwindSafe) -> bool {
         std::panic::catch_unwind(f).is_err()
+    }
+
+    #[test]
+    fn u32_slices_are_little_endian_bytes() {
+        let _guard = crate::native_test_lock::LOCK.lock().unwrap();
+        imp::reset_native_memory(1);
+        let src = [0x0403_0201u32, 0xffee_ddcc, 7];
+        imp::write_u32s(&src, 12);
+        let mut bytes = [0u8; 12];
+        imp::read(&mut bytes, 12);
+        assert_eq!(bytes, [1, 2, 3, 4, 0xcc, 0xdd, 0xee, 0xff, 7, 0, 0, 0]);
+        let mut back = [0u32; 3];
+        imp::read_u32s(&mut back, 12);
+        assert_eq!(back, src);
+        // A misaligned byte offset reads across element boundaries.
+        let mut shifted = [0u32; 1];
+        imp::read_u32s(&mut shifted, 13);
+        assert_eq!(shifted[0], u32::from_le_bytes([2, 3, 4, 0xcc]));
+        imp::reset_native_memory(0);
     }
 
     #[test]

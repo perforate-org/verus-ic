@@ -63,3 +63,19 @@ invariant was rejected by Verus (taking `&mut` of such a field needs `no_unwind`
 no longer require `valid`, the verified methods obtain it with `use_type_invariant`, and `pages()`
 became a verified wrapper whose postcondition also states `valid(self@)`. `verus-ic` 22 verified
 (the private `size` effect is new), 0 errors on both targets.
+
+## Follow-up: `u32` slices (2026-12-01)
+
+Names: the view is `stable64::u32s` (was `words`) and the single-element methods are `read_u32` /
+`write_u32`, leaving room for other widths.
+
+`read_u32s_into(i, dst)` and `write_u32s(i, src)` move runs of `u32`s with one stable-memory call
+each, reading into and writing from the caller's slice with no allocation or intermediate copy.
+Handing a `[u32]`'s memory to the byte-level system API is not expressible in vstd's pointer model,
+so that step is a trusted pair of private effects (`read_u32s_raw`, `write_u32s_raw`) whose
+contracts stay at the byte level: each element is the little-endian `u32` of its four bytes, and a
+write writes `le_bytes(src)`. The public methods are verified on top: the result is the subrange,
+or the splice, of the `u32` view (`le_bytes_round_trip`). The assumption is a little-endian target;
+other targets fail to compile. `verus-ic` 26 verified, 0 errors; mutants for both wrappers and for
+`le_bytes`'s byte order are rejected (15 of 15). A host test checks the byte image and a misaligned
+read.

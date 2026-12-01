@@ -88,10 +88,14 @@ it. The guard is zero-sized at run time. It carries `valid(mem@)` as a type inva
 operation asks the caller for it; `mem.pages()` also returns it for byte-length arithmetic
 (`mem@.bytes.len() == pages * 65536`).
 
-Word access: `stable64::words(mem@)` views memory as aligned little-endian `u32` words (word `i` is
-bytes `4i..4i+4`). `mem.read_word(i)` returns `words(mem@)[i]`, and `mem.write_word(i, v)` leaves
-`words(mem@) == old.update(i, v)` with the page count unchanged, so a structure laid out in words
-can be proved against a `Seq<u32>` without byte arithmetic.
+`u32` access: `stable64::u32s(mem@)` views memory as aligned little-endian `u32`s (element `i` is
+bytes `4i..4i+4`). `mem.read_u32(i)` returns `u32s(mem@)[i]`, and `mem.write_u32(i, v)` leaves
+`u32s(mem@) == old.update(i, v)` with the page count unchanged, so a structure laid out in `u32`s
+can be proved against a `Seq<u32>` without byte arithmetic. For runs, `mem.read_u32s_into(i, dst)`
+fills the caller's slice with `u32s(mem@).subrange(i, i + dst.len())`, and `mem.write_u32s(i, src)`
+splices `src` into the view. Each is one stable-memory call with no allocation or copy: the
+slice's own memory is handed to the system API, which is a trusted step (trust ledger, "u32
+slices").
 
 Specification functions are erased from release builds, so `use` them only under
 `#[cfg(verus_keep_ghost)]` (or name them by path inside specifications).
@@ -125,7 +129,7 @@ bash scripts/verus-0.2026.10.18 cargo verus verify --workspace --target wasm32-u
 ```
 
 The setup script installs the stack once per machine under `${VERUS_HOME:-~/.cache/verus}`, so every
-checkout and worktree shares it. Expected proof inventory: `verus-ic` 21 verified,
+checkout and worktree shares it. Expected proof inventory: `verus-ic` 26 verified,
 `verification-fixture` 5 verified, `verus-ic-example-update` 2 verified, 0 errors, on both targets. `--target wasm32-unknown-unknown` is not documented by Verus but is exercised here
 (gate 1).
 

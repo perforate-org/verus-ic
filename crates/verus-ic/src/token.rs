@@ -29,7 +29,7 @@ verus! {
 // Specification functions exist only in verification builds.
 #[cfg(verus_keep_ghost)]
 use crate::stable64::{
-    grow_to, max_pages, read as model_read, valid, words, write as model_write,
+    grow_to, le_bytes, le_u32, max_pages, read as model_read, u32s, valid, write as model_write,
 };
 use crate::stable64::Mem;
 
@@ -155,7 +155,7 @@ impl StableMemory {
             final(self)@.pages == if old(self)@.pages >= target { old(self)@.pages } else { target },
             final(self)@.bytes.len() == final(self)@.pages as int * 65536,
             final(self)@.bytes.subrange(0, old(self)@.bytes.len() as int) == old(self)@.bytes,
-            words(final(self)@).subrange(0, words(old(self)@).len() as int) == words(old(self)@),
+            u32s(final(self)@).subrange(0, u32s(old(self)@).len() as int) == u32s(old(self)@),
     {
         proof {
             use_type_invariant(&*self);
@@ -168,10 +168,10 @@ impl StableMemory {
                 crate::stable64::grow_to_valid(before, self@, target);
                 let after = self@;
                 assert(after.bytes.subrange(0, before.bytes.len() as int) =~= before.bytes);
-                assert(words(after).subrange(0, words(before).len() as int) =~= words(before)) by {
-                    assert forall|j: int| 0 <= j < words(before).len() implies #[trigger] words(
+                assert(u32s(after).subrange(0, u32s(before).len() as int) =~= u32s(before)) by {
+                    assert forall|j: int| 0 <= j < u32s(before).len() implies #[trigger] u32s(
                         after,
-                    )[j] == words(before)[j] by {
+                    )[j] == u32s(before)[j] by {
                         assert(after.bytes[4 * j] == before.bytes[4 * j]);
                         assert(after.bytes[4 * j + 1] == before.bytes[4 * j + 1]);
                         assert(after.bytes[4 * j + 2] == before.bytes[4 * j + 2]);
@@ -182,17 +182,17 @@ impl StableMemory {
         } else {
             proof {
                 assert(self@.bytes.subrange(0, self@.bytes.len() as int) =~= self@.bytes);
-                assert(words(self@).subrange(0, words(self@).len() as int) =~= words(self@));
+                assert(u32s(self@).subrange(0, u32s(self@).len() as int) =~= u32s(self@));
             }
         }
     }
 
-    /// Read aligned word `i` of the word view (`stable64::words`, a specification function).
-    pub fn read_word(&self, i: u64) -> (r: u32)
+    /// Read element `i` of the `u32` view (`stable64::u32s`, a specification function).
+    pub fn read_u32(&self, i: u64) -> (r: u32)
         requires
             4 * i as int + 4 <= self@.bytes.len(),
         ensures
-            r == words(self@)[i as int],
+            r == u32s(self@)[i as int],
     {
         proof {
             use_type_invariant(self);
@@ -210,14 +210,101 @@ impl StableMemory {
         r
     }
 
-    /// Write aligned word `i`: the word view changes at `i` only and the page count is unchanged.
-    pub fn write_word(&mut self, i: u64, v: u32)
+    /// Read `dst.len()` elements of the `u32` view, starting at element `i`, straight into `dst`
+    /// with one stable-memory read.
+    pub fn read_u32s_into(&self, i: u64, dst: &mut [u32])
+        requires
+            4 * (i as int + old(dst)@.len()) <= self@.bytes.len(),
+        ensures
+            final(dst)@ == u32s(self@).subrange(i as int, i as int + old(dst)@.len()),
+    {
+        proof {
+            use_type_invariant(self);
+        }
+        let ghost n = dst@.len();
+        self.read_u32s_raw(i, dst);
+        proof {
+            assert(final(dst)@ =~= u32s(self@).subrange(i as int, i as int + n));
+        }
+    }
+
+    /// Write `src` over elements `i..i + src.len()` of the `u32` view with one stable-memory
+    /// write; every other element keeps its value and the page count is unchanged.
+    pub fn write_u32s(&mut self, i: u64, src: &[u32])
+        requires
+            4 * (i as int + src@.len()) <= old(self)@.bytes.len(),
+        ensures
+            valid(final(self)@),
+            final(self)@.pages == old(self)@.pages,
+            u32s(final(self)@) == u32s(old(self)@).subrange(0, i as int) + src@ + u32s(old(self)@).subrange(
+                i as int + src@.len(),
+                u32s(old(self)@).len() as int,
+            ),
+    {
+        proof {
+            use_type_invariant(&*self);
+        }
+        let ghost old_mem = self@;
+        self.write_u32s_raw(i, src);
+        proof {
+            let new_mem = self@;
+            let n = src@.len() as int;
+            let bs = le_bytes(src@);
+            let wo = u32s(old_mem);
+            let wn = u32s(new_mem);
+            let expect = wo.subrange(0, i as int) + src@ + wo.subrange(i as int + n, wo.len() as int);
+            crate::stable64::write_preserves_len(old_mem, (4 * i) as u64, bs);
+            assert forall|x: int| 0 <= x < wn.len() implies #[trigger] wn[x] == expect[x] by {
+                let b = 4 * x;
+                if i <= x < i + n {
+                    let t = x - i;
+                    crate::stable64::le_bytes_round_trip(src@, t);
+                    assert(new_mem.bytes[b] == bs[4 * t] && new_mem.bytes[b + 1] == bs[4 * t + 1]);
+                    assert(new_mem.bytes[b + 2] == bs[4 * t + 2] && new_mem.bytes[b + 3] == bs[4 * t + 3]);
+                } else {
+                    assert(new_mem.bytes[b] == old_mem.bytes[b] && new_mem.bytes[b + 1] == old_mem.bytes[b + 1]);
+                    assert(new_mem.bytes[b + 2] == old_mem.bytes[b + 2] && new_mem.bytes[b + 3] == old_mem.bytes[b + 3]);
+                }
+            }
+            assert(wn =~= expect);
+        }
+    }
+
+    /// Trusted: on a little-endian target the bytes of a `[u32]` are each element's little-endian
+    /// bytes, so reading those bytes into `dst` sets each element to the matching stored `u32`.
+    #[verifier::external_body]
+    fn read_u32s_raw(&self, i: u64, dst: &mut [u32])
+        requires
+            4 * (i as int + old(dst)@.len()) <= self@.bytes.len(),
+        ensures
+            final(dst)@.len() == old(dst)@.len(),
+            forall|t: int|
+                0 <= t < old(dst)@.len() ==> #[trigger] final(dst)@[t] == le_u32(self@.bytes, 4 * (i + t)),
+    {
+        crate::bridge::imp::read_u32s(dst, 4 * i);
+    }
+
+    /// Trusted: writing the bytes of a `[u32]` on a little-endian target writes each element's
+    /// little-endian bytes.
+    #[verifier::external_body]
+    fn write_u32s_raw(&mut self, i: u64, src: &[u32])
+        requires
+            4 * (i as int + src@.len()) <= old(self)@.bytes.len(),
+        ensures
+            final(self)@ == model_write(old(self)@, (4 * i) as u64, le_bytes(src@)).unwrap(),
+    {
+        crate::bridge::imp::write_u32s(src, 4 * i);
+    }
+
+    /// Write element `i` of the `u32` view: the view changes at `i` only and the page count is
+    /// unchanged.
+    pub fn write_u32(&mut self, i: u64, v: u32)
         requires
             4 * i as int + 4 <= old(self)@.bytes.len(),
         ensures
             valid(final(self)@),
             final(self)@.pages == old(self)@.pages,
-            words(final(self)@) == words(old(self)@).update(i as int, v),
+            u32s(final(self)@) == u32s(old(self)@).update(i as int, v),
     {
         proof {
             use_type_invariant(&*self);
@@ -245,9 +332,9 @@ impl StableMemory {
                     b2 == (v >> 16u32) as u8,
                     b3 == (v >> 24u32) as u8,
             ;
-            assert(words(after) =~= words(before).update(i as int, v)) by {
-                assert forall|j: int| 0 <= j < words(after).len() implies #[trigger] words(after)[j]
-                    == words(before).update(i as int, v)[j] by {
+            assert(u32s(after) =~= u32s(before).update(i as int, v)) by {
+                assert forall|j: int| 0 <= j < u32s(after).len() implies #[trigger] u32s(after)[j]
+                    == u32s(before).update(i as int, v)[j] by {
                     if j != i as int {
                         let p = 4 * j;
                         assert(after.bytes[p] == before.bytes[p]);

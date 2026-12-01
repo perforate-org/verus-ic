@@ -57,9 +57,41 @@ pub open spec fn le_u32(bytes: Seq<u8>, offset: int) -> u32 {
         << 16u32) | ((bytes[offset + 3] as u32) << 24u32)
 }
 
-/// Memory seen as aligned little-endian `u32` words: word `i` is bytes `4i..4i+4`.
-pub open spec fn words(mem: Mem) -> Seq<u32> {
+/// Memory seen as aligned little-endian `u32`s: element `i` is bytes `4i..4i+4`.
+pub open spec fn u32s(mem: Mem) -> Seq<u32> {
     Seq::new((mem.bytes.len() / 4) as nat, |i: int| le_u32(mem.bytes, 4 * i))
+}
+
+/// The little-endian bytes of `src`, four per element.
+pub open spec fn le_bytes(src: Seq<u32>) -> Seq<u8> {
+    Seq::new((4 * src.len()) as nat, |b: int| ((src[b / 4] >> (8 * (b % 4)) as u32) & 0xffu32) as u8)
+}
+
+/// Reading back the little-endian bytes of `src` gives `src`.
+pub proof fn le_bytes_round_trip(src: Seq<u32>, t: int)
+    requires
+        0 <= t < src.len(),
+    ensures
+        le_u32(le_bytes(src), 4 * t) == src[t],
+{
+    let bs = le_bytes(src);
+    let v = src[t];
+    assert(bs[4 * t] == ((v >> 0u32) & 0xffu32) as u8);
+    assert(bs[4 * t + 1] == ((v >> 8u32) & 0xffu32) as u8);
+    assert(bs[4 * t + 2] == ((v >> 16u32) & 0xffu32) as u8);
+    assert(bs[4 * t + 3] == ((v >> 24u32) & 0xffu32) as u8);
+    let b0 = bs[4 * t];
+    let b1 = bs[4 * t + 1];
+    let b2 = bs[4 * t + 2];
+    let b3 = bs[4 * t + 3];
+    assert((b0 as u32) | ((b1 as u32) << 8u32) | ((b2 as u32) << 16u32) | ((b3 as u32) << 24u32)
+        == v) by (bit_vector)
+        requires
+            b0 == ((v >> 0u32) & 0xffu32) as u8,
+            b1 == ((v >> 8u32) & 0xffu32) as u8,
+            b2 == ((v >> 16u32) & 0xffu32) as u8,
+            b3 == ((v >> 24u32) & 0xffu32) as u8,
+    ;
 }
 
 /// `stable64_size`: the current page count.

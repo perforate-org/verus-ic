@@ -4,10 +4,10 @@
 
 Status: **Stable64 v1, checkpoint tag `v0.1.0`.** One source builds with plain `cargo` and verifies
 with the pinned Verus release on native and `wasm32-unknown-unknown`: the Stable64 model, the
-`StableMemory` guard (byte and aligned-word access) and its clients are proved (`verus-ic` 21,
+`StableMemory` guard (byte, `u32` and zero-copy `u32` slice access) and its clients are proved (`verus-ic` 26,
 fixtures 5 + 2 verified, 0 errors per target). A trusted `ic0`/host bridge carries named trust
 cards, a PocketIC fixture runs the verified driver through write/read/grow and an upgrade, and a
-mutation matrix (12 of 12 rejected) checks that the proved clauses constrain something. Read the
+mutation matrix (15 of 15 rejected) checks that the proved clauses constrain something. Read the
 [consumer guide](docs/consumer-guide.md) and the claim records in [docs/evidence](docs/evidence)
 before depending on it. The API is experimental and crates.io publication is deferred.
 
