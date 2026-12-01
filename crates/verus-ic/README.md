@@ -6,8 +6,8 @@ Checkpoint `v0.1.0` contains:
 
 - the proved Stable64 model (write frame/read-back, delta growth with zero-fill and rejection);
 - a trusted `ic0` bridge with a host mock backend;
-- the token API (`--features verus`) that threads a tracked memory token through the bridge;
-- a plain acceptance driver for release builds;
+- the verified guard (`token::StableMemory`) that threads a tracked memory token through the
+  bridge, with aligned `u32` word access; it is the same code in release and verification builds;
 - proof, host-test, PocketIC and mutation evidence with explicit trust cards.
 
 Read first:

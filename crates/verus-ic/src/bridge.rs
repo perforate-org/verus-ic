@@ -14,9 +14,6 @@
 //! panic/trap and are outside every contract in this crate.
 
 pub(crate) mod imp {
-    /// Bytes in one IC stable-memory page (64 KiB), owned by the Stable64 model.
-    const PAGE_BYTES: usize = crate::stable64::PAGE_BYTES as usize;
-
     #[cfg(target_arch = "wasm32")]
     mod sys {
         pub(super) fn size() -> u64 {
@@ -40,7 +37,8 @@ pub(crate) mod imp {
     mod sys {
         use std::sync::Mutex;
 
-        use super::PAGE_BYTES;
+        /// Bytes in one IC stable-memory page (64 KiB), owned by the Stable64 model.
+        const PAGE_BYTES: usize = crate::stable64::PAGE_BYTES as usize;
 
         static MEMORY: Mutex<Vec<u8>> = Mutex::new(Vec::new());
 
@@ -93,8 +91,7 @@ pub(crate) mod imp {
     static TOKEN_LIVE: AtomicBool = AtomicBool::new(false);
 
     /// Mark a guard live; traps if one already is, so two guards never coexist.
-    #[cfg_attr(not(feature = "verus"), allow(dead_code))]
-    pub(crate) fn acquire_token() {
+        pub(crate) fn acquire_token() {
         if TOKEN_LIVE.swap(true, Ordering::SeqCst) {
             panic!(
                 "verus-ic: a stable-memory guard is already live; drop it before opening another"
@@ -103,8 +100,7 @@ pub(crate) mod imp {
     }
 
     /// Mark the live guard as released.
-    #[cfg_attr(not(feature = "verus"), allow(dead_code))]
-    pub(crate) fn release_token() {
+        pub(crate) fn release_token() {
         TOKEN_LIVE.store(false, Ordering::SeqCst);
     }
 

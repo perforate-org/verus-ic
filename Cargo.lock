@@ -2313,7 +2313,6 @@ name = "verus-ic"
 version = "0.1.0"
 dependencies = [
  "ic0",
- "verus-ic-stub",
  "vstd",
 ]
 
@@ -2330,8 +2329,6 @@ dependencies = [
 name = "verus-ic-example-update"
 version = "0.1.0"
 dependencies = [
- "verus-ic",
- "verus-ic-stub",
  "vstd",
 ]
 
@@ -2353,10 +2350,6 @@ dependencies = [
  "ic-cdk",
  "verus-ic",
 ]
-
-[[package]]
-name = "verus-ic-stub"
-version = "0.1.0"
 
 [[package]]
 name = "verus_builtin"

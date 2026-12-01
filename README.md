@@ -11,7 +11,7 @@ post-defect proof audit re-checked every claim after the fixture found a delta-v
 defect (see `docs/evidence/2026-11-09-proof-audit.md`). Read the
 [consumer guide](docs/consumer-guide.md) and the
 [`v0.1.0` claim](docs/evidence/2026-11-09-v1-claim.md) before depending on it; the verified driver
-has not run on the IC (the plain mirror has), and crates.io publication is deferred. Repository:
+has not run on the IC (the plain mirror it replaced has), and crates.io publication is deferred. Repository:
 `github.com/perforate-org/verus-ic` (private first). License: MIT OR Apache-2.0. Repository:
 `github.com/perforate-org/verus-ic` (private first). License: MIT OR Apache-2.0. The
 definition of what this crate does and what it brings is [docs/charter.md](docs/charter.md);
@@ -43,9 +43,9 @@ Those stay named trust, with a card and a test each.
 GitHub first, in the `perforate-org` organization (private while the API is unstable, public when
 the first consumer pins it). `crates.io` publication is deferred; no placeholder release is made.
 The name `verus-ic` was unclaimed on 2026-11-09. License: MIT OR Apache-2.0
-([LICENSE-MIT](LICENSE-MIT), [LICENSE-APACHE](LICENSE-APACHE)). Release and
-docs.rs builds must succeed without `vstd`, so the crate stays attribute-style with stub macros and
-an optional `verus` feature.
+([LICENSE-MIT](LICENSE-MIT), [LICENSE-APACHE](LICENSE-APACHE)). Release builds
+compile `vstd`'s macros, which keep executable code and erase specifications and ghost state, so
+one source serves the canister and the verifier (`docs/evidence/2026-12-01-single-source.md`).
 
 ## Use cases
 
@@ -71,24 +71,23 @@ tooling.
 ## Build and verify
 
 ```sh
-# Ordinary build: stub macros erase specification and proof code; no Verus toolchain, no vstd.
+# Ordinary build: vstd's macros erase specifications and ghost state; no Verus toolchain needed.
 cargo build -p verus-ic
 
 # Proof replay with the pinned Verus release (plan 0001 gates the claims).
 bash scripts/setup-verus-stack.sh
-bash scripts/verus-0.2026.10.18 cargo verus verify -p verification-fixture --features verus
+bash scripts/verus-0.2026.10.18 cargo verus verify --workspace
 ```
 
 ## Layout
 
 ```
-crates/verus-ic/            the library consumers depend on (default build needs no vstd)
-crates/verus-ic-stub/       no-op macros for the default build
+crates/verus-ic/            the library consumers depend on
 fixtures/verification/      cross-crate proof fixture (internal)
 fixtures/runtime/           PocketIC tests against hash-bound wasm (later)
 examples/                   one runnable consumer (later)
 docs/                       charter, prior art, use cases, trust-ledger schema, evidence
 plans/                      project plans (gitignored locally)
-.tools/                     pinned Verus stack (ignored)
+.tools/                     optional per-checkout Verus stack (ignored; default is the shared cache)
 verif/                      generated proof output (ignored)
 ```

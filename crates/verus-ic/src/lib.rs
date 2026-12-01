@@ -1,24 +1,18 @@
 //! Verus-verified, reusable primitives for Internet Computer stable memory and canister
 //! boundaries.
 //!
-//! The crate has two build modes:
-//!
-//! - **Default** (`cargo build`): specification and proof code is erased by [`verus_ic_stub`],
-//!   so no Verus toolchain and no `vstd` are needed. The executable code is the same code the
-//!   proofs are about.
-//! - **Verification** (`--features verus` with the pinned Verus release): the real macros from
-//!   `vstd` are used and `cargo verus verify` checks every contract.
+//! One source serves both builds. An ordinary `cargo build` compiles it with `vstd`'s macros,
+//! which keep the executable code and erase specifications, proofs and ghost state, so a canister
+//! runs exactly the code the proofs are about. `cargo verus verify` with the pinned Verus release
+//! (`scripts/verus-0.2026.10.18`) checks every contract; it needs no feature flag.
 //!
 //! Current status: gates 1–3 of plan 0001. `page_bytes` and the Stable64 byte model are proved;
 //! [`gateway`] proves one unsafe byte-copy helper with no trusted declarations; [`bridge`] holds the
 //! trusted `ic0` boundary.
 
 pub mod bridge;
-pub mod client;
-#[cfg(feature = "verus")]
 pub mod gateway;
 pub mod stable64;
-#[cfg(feature = "verus")]
 pub mod token;
 
 /// Serializes host tests that share the process-wide native stable-memory backend.

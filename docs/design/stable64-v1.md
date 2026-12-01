@@ -30,7 +30,8 @@ Out of tree, on release `0.2026.10.18.7d82994`:
 - The *returned-token* form (`with -> Tracked(t): ...`) is not usable from attribute-style callers
   in this release: binding the returned tracked value in an attribute-style body is rejected.
 
-Consequence: the **token API is a `verus!` module** compiled only under `--features verus`. Tracked
+Consequence: the **token API is a `verus!` module**. (Since 2026-12-01 it is compiled in every
+build; `docs/evidence/2026-12-01-single-source.md`.) Tracked
 returns and `&mut Tracked<...>` parameters are ordinary Verus code there, and no attribute-style
 tracked-return binding is needed. Attribute-style remains only for token-free executable functions.
 
@@ -41,7 +42,7 @@ Three layers, with one effect implementation shared by both interfaces:
 | Layer | Contents | Compiled |
 | --- | --- | --- |
 | `stable64` (model) | `Mem`, `valid`, `size`, `read`, `write`, `grow`, lemmas | plain and verus builds; specs only under `verus` |
-| `token` (v1 API) | tracked token, acquisition, bridge wrappers with contracts, proved clients | only with `--features verus` |
+| `token` (v1 API) | tracked token, acquisition, bridge wrappers with contracts, proved clients | every build; ghost state erased outside verification |
 | `bridge` / `imp` (effects) | plain `stable64_*` API plus one shared `imp` effect body per operation | plain and verus builds |
 
 The `imp` functions are the single implementation of each effect (`ic0` on wasm, native backend on
@@ -107,8 +108,8 @@ tests check the backend against it.
 
 - Plain (consumers, no Verus): `verus_ic::bridge::{stable64_size, stable64_grow, stable64_read,
   stable64_write}` — unchanged from gate 2, token-free.
-- Verified (`--features verus`): `verus_ic::token::{open, size, read, write, grow, ...}` plus the
-  clients. Documented in `docs/consumer-guide.md`.
+- Verified: `verus_ic::token::StableMemory` and its clients, the same code in release and
+  verification builds. Documented in `docs/consumer-guide.md`.
 - `verus-ic` stays attribute-style at the root; the token module uses native Verus syntax.
 
 ## Failure and trust rules

@@ -5,11 +5,6 @@
 //! export wrapper decodes Candid and contains panic paths that Verus cannot discharge, so it stays
 //! outside the proof and is a named trusted boundary (`docs/trust-ledger.md`).
 
-// Macro imports are per-module: real Verus macros under the `verus` feature, no-op stubs otherwise.
-#[cfg(not(feature = "verus"))]
-#[allow(unused_imports)]
-use verus_ic_stub::*;
-#[cfg(feature = "verus")]
 #[allow(unused_imports)]
 use vstd::prelude::*;
 

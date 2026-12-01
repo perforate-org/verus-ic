@@ -21,21 +21,24 @@
 //! (`stable64_write`, `stable64_grow`) also trap. A message that traps rolls the live flag back with
 //! the rest of the heap; an upgrade or reinstall resets it.
 
-#[cfg(feature = "verus")]
 #[allow(unused_imports)]
 use vstd::prelude::*;
 
-#[cfg(feature = "verus")]
 verus! {
 
+// Specification functions exist only in verification builds.
+#[cfg(verus_keep_ghost)]
 use crate::stable64::{
-    grow_to, max_pages, read as model_read, valid, write as model_write, Mem,
+    grow_to, max_pages, read as model_read, valid, words, write as model_write,
 };
+use crate::stable64::Mem;
 
 /// Exclusive guard over the canister's stable memory; its view is the Stable64 model value.
 ///
 /// Zero-sized at run time: the token field is ghost and erased by compilation.
 pub struct StableMemory {
+    // Ghost: read only by specifications, erased from the plain build.
+    #[allow(dead_code)]
     mem: Tracked<Mem>,
 }
 
@@ -137,12 +140,102 @@ impl StableMemory {
             valid(final(self)@),
             final(self)@.pages == if old(self)@.pages >= target { old(self)@.pages } else { target },
             final(self)@.bytes.len() == final(self)@.pages as int * 65536,
+            final(self)@.bytes.subrange(0, old(self)@.bytes.len() as int) == old(self)@.bytes,
+            words(final(self)@).subrange(0, words(old(self)@).len() as int) == words(old(self)@),
     {
         let pages = self.pages();
         if pages < target {
             let ghost before = self@;
             self.grow(target - pages);
-            proof { crate::stable64::grow_to_valid(before, self@, target); }
+            proof {
+                crate::stable64::grow_to_valid(before, self@, target);
+                let after = self@;
+                assert(after.bytes.subrange(0, before.bytes.len() as int) =~= before.bytes);
+                assert(words(after).subrange(0, words(before).len() as int) =~= words(before)) by {
+                    assert forall|j: int| 0 <= j < words(before).len() implies #[trigger] words(
+                        after,
+                    )[j] == words(before)[j] by {
+                        assert(after.bytes[4 * j] == before.bytes[4 * j]);
+                        assert(after.bytes[4 * j + 1] == before.bytes[4 * j + 1]);
+                        assert(after.bytes[4 * j + 2] == before.bytes[4 * j + 2]);
+                        assert(after.bytes[4 * j + 3] == before.bytes[4 * j + 3]);
+                    }
+                }
+            }
+        } else {
+            proof {
+                assert(self@.bytes.subrange(0, self@.bytes.len() as int) =~= self@.bytes);
+                assert(words(self@).subrange(0, words(self@).len() as int) =~= words(self@));
+            }
+        }
+    }
+
+    /// Read aligned word `i` of the word view ([`crate::stable64::words`]).
+    pub fn read_word(&self, i: u64) -> (r: u32)
+        requires
+            valid(self@),
+            4 * i as int + 4 <= self@.bytes.len(),
+        ensures
+            r == words(self@)[i as int],
+    {
+        let mut buf = [0u8; 4];
+        self.read(&mut buf, 4 * i);
+        let r = (buf[0] as u32) | ((buf[1] as u32) << 8u32) | ((buf[2] as u32) << 16u32) | ((
+        buf[3] as u32) << 24u32);
+        proof {
+            let o = 4 * i as int;
+            assert(buf@ == self@.bytes.subrange(o, o + 4));
+            assert(buf@[0] == self@.bytes[o] && buf@[1] == self@.bytes[o + 1]);
+            assert(buf@[2] == self@.bytes[o + 2] && buf@[3] == self@.bytes[o + 3]);
+        }
+        r
+    }
+
+    /// Write aligned word `i`: the word view changes at `i` only and the page count is unchanged.
+    pub fn write_word(&mut self, i: u64, v: u32)
+        requires
+            valid(old(self)@),
+            4 * i as int + 4 <= old(self)@.bytes.len(),
+        ensures
+            valid(final(self)@),
+            final(self)@.pages == old(self)@.pages,
+            words(final(self)@) == words(old(self)@).update(i as int, v),
+    {
+        let buf = [v as u8, (v >> 8u32) as u8, (v >> 16u32) as u8, (v >> 24u32) as u8];
+        let ghost before = self@;
+        self.write(&buf, 4 * i);
+        proof {
+            let o = 4 * i as int;
+            let after = self@;
+            assert(after.bytes.len() == before.bytes.len());
+            assert forall|k: int| 0 <= k < 4 implies #[trigger] after.bytes[o + k] == buf@[k] by {}
+            assert forall|b: int|
+                0 <= b < before.bytes.len() && !(o <= b < o + 4) implies #[trigger] after.bytes[b]
+                == before.bytes[b] by {}
+            let b0 = buf@[0];
+            let b1 = buf@[1];
+            let b2 = buf@[2];
+            let b3 = buf@[3];
+            assert((b0 as u32) | ((b1 as u32) << 8u32) | ((b2 as u32) << 16u32) | ((b3 as u32)
+                << 24u32) == v) by (bit_vector)
+                requires
+                    b0 == v as u8,
+                    b1 == (v >> 8u32) as u8,
+                    b2 == (v >> 16u32) as u8,
+                    b3 == (v >> 24u32) as u8,
+            ;
+            assert(words(after) =~= words(before).update(i as int, v)) by {
+                assert forall|j: int| 0 <= j < words(after).len() implies #[trigger] words(after)[j]
+                    == words(before).update(i as int, v)[j] by {
+                    if j != i as int {
+                        let p = 4 * j;
+                        assert(after.bytes[p] == before.bytes[p]);
+                        assert(after.bytes[p + 1] == before.bytes[p + 1]);
+                        assert(after.bytes[p + 2] == before.bytes[p + 2]);
+                        assert(after.bytes[p + 3] == before.bytes[p + 3]);
+                    }
+                }
+            }
         }
     }
 
@@ -187,8 +280,7 @@ pub fn write_read_on_page_zero(data: &[u8], dst: &mut [u8])
 }
 
 /// Releases the guard (trusted: `docs/trust-ledger.md`, "Single live guard").
-#[cfg(feature = "verus")]
-#[verifier::external]
+#[cfg_attr(verus_keep_ghost, verifier::external)]
 impl Drop for StableMemory {
     fn drop(&mut self) {
         crate::bridge::imp::release_token();

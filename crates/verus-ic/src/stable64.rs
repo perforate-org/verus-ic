@@ -8,17 +8,9 @@
 //! bindings to the real canister API; the machine-checked link between the bridge and this model
 //! (a ghost memory token) is deferred to Stable64 v1.
 
-// Macro imports are per-module: real Verus macros under the `verus` feature, no-op stubs otherwise.
-#[cfg(not(feature = "verus"))]
-#[allow(unused_imports)]
-use verus_ic_stub::*;
-#[cfg(feature = "verus")]
 #[allow(unused_imports)]
 use vstd::prelude::*;
 
-/// Bytes in one IC stable-memory page (64 KiB).
-#[cfg(not(feature = "verus"))]
-pub const PAGE_BYTES: u64 = 65536;
 
 /// Number of bytes in `pages` 64 KiB IC stable-memory pages.
 ///
@@ -31,7 +23,6 @@ pub fn page_bytes(pages: u64) -> u64 {
     pages * PAGE_BYTES
 }
 
-#[cfg(feature = "verus")]
 verus! {
 
 /// Bytes in one IC stable-memory page (64 KiB).
@@ -58,6 +49,17 @@ pub open spec fn valid(mem: Mem) -> bool {
     0 <= mem.pages as int
         && mem.pages as int <= max_pages()
         && mem.bytes.len() == mem.pages as int * (PAGE_BYTES as int)
+}
+
+/// The little-endian `u32` stored at byte `offset`.
+pub open spec fn le_u32(bytes: Seq<u8>, offset: int) -> u32 {
+    (bytes[offset] as u32) | ((bytes[offset + 1] as u32) << 8u32) | ((bytes[offset + 2] as u32)
+        << 16u32) | ((bytes[offset + 3] as u32) << 24u32)
+}
+
+/// Memory seen as aligned little-endian `u32` words: word `i` is bytes `4i..4i+4`.
+pub open spec fn words(mem: Mem) -> Seq<u32> {
+    Seq::new((mem.bytes.len() / 4) as nat, |i: int| le_u32(mem.bytes, 4 * i))
 }
 
 /// `stable64_size`: the current page count.

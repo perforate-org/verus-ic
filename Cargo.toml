@@ -3,7 +3,6 @@
 [workspace]
 members = [
     "crates/verus-ic",
-    "crates/verus-ic-stub",
     "fixtures/verification",
     "examples/verified-update",
     "examples/verified-update-canister",
@@ -23,4 +22,3 @@ authors = ["perforate-org contributors"]
 # Pinned one release behind the newest Verus release (14-day publish-age policy).
 vstd = "=0.0.0-2026-10-18-0147"
 verus-ic = { path = "crates/verus-ic", version = "0.1.0" }
-verus-ic-stub = { path = "crates/verus-ic-stub", version = "0.1.0" }

@@ -83,6 +83,27 @@ MUTANTS = [
         "verus-ic",
     ),
     (
+        "read-word-wrong-byte-order",
+        "crates/verus-ic/src/token.rs",
+        "        let r = (buf[0] as u32) | ((buf[1] as u32) << 8u32)",
+        "        let r = (buf[1] as u32) | ((buf[0] as u32) << 8u32)",
+        "verus-ic",
+    ),
+    (
+        "write-word-wrong-offset",
+        "crates/verus-ic/src/token.rs",
+        "        self.write(&buf, 4 * i);",
+        "        self.write(&buf, 4 * i + 1);",
+        "verus-ic",
+    ),
+    (
+        "write-word-drops-high-byte",
+        "crates/verus-ic/src/token.rs",
+        "(v >> 24u32) as u8];",
+        "0u8];",
+        "verus-ic",
+    ),
+    (
         "async-returns-input",
         "examples/verified-update/src/lib.rs",
         """    add_one_checked(x)
@@ -102,8 +123,6 @@ def verify(package: str) -> tuple[int, str]:
         "verify",
         "-p",
         package,
-        "--features",
-        "verus",
     ]
     proc = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
     return proc.returncode, proc.stdout + proc.stderr

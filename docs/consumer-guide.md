@@ -1,4 +1,4 @@
-# Using verus-ic — v0.1.0 checkpoint
+# Using verus-ic — Stable64 v1
 
 Status: **research checkpoint**, not a production dependency. The API is experimental, the crate is
 not published to crates.io, and the claim covers exactly what
@@ -11,17 +11,18 @@ A verified core for Internet Computer stable memory:
 - a proved Stable64 **model** (page count plus byte sequence, write frame/read-back, delta growth
   with zero-fill and rejection, addressability bound);
 - a **trusted, tested bridge** to `ic0` on wasm and to a `Mutex<Vec<u8>>` mock on the host;
-- a **verified memory guard** (`--features verus`, `token::StableMemory`) that carries a linear
-  ghost token, releases itself on drop, and proves client behaviour;
-- a **plain acceptance driver** for release builds (the dual-interface mirror of the verified
-  driver);
+- a **verified memory guard** (`token::StableMemory`) that carries a linear ghost token, releases
+  itself on drop, offers byte and aligned-word access, and proves client behaviour. It is the same
+  code in release and verification builds: `vstd`'s macros erase the ghost token, so the guard is
+  zero-sized at run time and nothing is hand-mirrored;
 - proof, host-test, PocketIC and mutation evidence, with every assumption in `docs/trust-ledger.md`.
 
 ## Dependency
 
 ```toml
-# canister (release) build: no Verus, no vstd
+# one dependency for release and verification builds
 verus-ic = { git = "https://github.com/perforate-org/verus-ic", tag = "v0.1.0" }
+vstd = "=0.0.0-2026-10-18-0147"   # only if your own code writes `verus!` blocks
 ```
 
 The repository is private; git access needs credentials. crates.io publication is deferred.
@@ -56,24 +57,14 @@ Rules:
 - Stable memory must have a **single owner**: do not mix this bridge with another stable-memory
   library in the same canister.
 - `stable64_write` and `stable64_grow` trap while a verified guard (`token::StableMemory`) is live.
-- The plain driver `verus_ic::client::write_read_on_page_zero(data, dst)` requires equal lengths and
-  at most 64 KiB; it grows to at least one page and aborts if growth is refused.
 
 Handlers are thin: decode Candid, call the driver/API, return. Candid decoding and the async
 executor are outside every claim.
 
-## Verified API (`--features verus`)
+## Verified API
 
-Use the pinned toolchain (`.tools` stack, see `README.md`):
-
-```toml
-[features]
-verus = ["verus-ic/verus", "dep:vstd"]
-
-[dependencies]
-verus-ic = { git = "https://github.com/perforate-org/verus-ic", tag = "v0.1.0" }
-vstd = { version = "=0.0.0-2026-10-18-0147", optional = true }
-```
+Write your code once, inside `verus!`; `cargo build` runs it and `cargo verus verify` proves it.
+Mark your package with `[package.metadata.verus] verify = true`.
 
 ```rust
 use vstd::prelude::*;
@@ -94,6 +85,14 @@ fn store_marker() {
 
 `mem@` is the guard's model value (`stable64::Mem`); every operation's contract is stated against
 it. The guard is zero-sized at run time.
+
+Word access: `stable64::words(mem@)` views memory as aligned little-endian `u32` words (word `i` is
+bytes `4i..4i+4`). `mem.read_word(i)` returns `words(mem@)[i]`, and `mem.write_word(i, v)` leaves
+`words(mem@) == old.update(i, v)` with the page count unchanged, so a structure laid out in words
+can be proved against a `Seq<u32>` without byte arithmetic.
+
+Specification functions are erased from release builds, so `use` them only under
+`#[cfg(verus_keep_ghost)]` (or name them by path inside specifications).
 
 Rules:
 
@@ -119,12 +118,13 @@ Verification:
 
 ```sh
 bash scripts/setup-verus-stack.sh
-bash scripts/verus-0.2026.10.18 cargo verus verify -p verus-ic --features verus
-bash scripts/verus-0.2026.10.18 cargo verus verify -p verus-ic --features verus --target wasm32-unknown-unknown
+bash scripts/verus-0.2026.10.18 cargo verus verify --workspace
+bash scripts/verus-0.2026.10.18 cargo verus verify --workspace --target wasm32-unknown-unknown
 ```
 
-Expected proof inventory: `verus-ic` 18 verified, `verification-fixture` 5 verified, 0 errors, on
-both targets. `--target wasm32-unknown-unknown` is not documented by Verus but is exercised here
+The setup script installs the stack once per machine under `${VERUS_HOME:-~/.cache/verus}`, so every
+checkout and worktree shares it. Expected proof inventory: `verus-ic` 21 verified,
+`verification-fixture` 5 verified, `verus-ic-example-update` 2 verified, 0 errors, on both targets. `--target wasm32-unknown-unknown` is not documented by Verus but is exercised here
 (gate 1).
 
 ## What you may rely on, and what you may not
@@ -147,7 +147,8 @@ Trusted (cards in `docs/trust-ledger.md`):
 
 Not claimed:
 
-- the verified driver has **not** run on the IC (the runtime fixture exercised the plain mirror);
+- the runtime fixture now runs the verified driver itself, but the PocketIC run that would show it on
+  the IC is still to be recorded;
 - Candid decoding, the async executor, Wasm semantics, `ic-stable-structures`, map facade,
   capacity/resource limits, trap behaviour, multi-owner layouts;
 - byte-for-byte upgrade persistence beyond the one fixture scenario.
@@ -166,6 +167,7 @@ Not claimed:
 
 ## Versioning
 
-`v0.1.0` is a **checkpoint tag**, not a stability promise: the token API may change, and claims are
+The API is Stable64 v1. `v0.1.0` is a **checkpoint tag** that moves with v1 (it was moved on
+2026-12-01 to the single-source build). It is not a stability promise: the token API may change, and claims are
 tied to the pinned Verus release and to the trust cards in the tree. Upgrade the Verus release only
 through `docs/upgrade-checklist.md`.

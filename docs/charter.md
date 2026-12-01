@@ -67,9 +67,11 @@ For a downstream project such as Gleaph:
    in consumers.
 4. **A handler pattern that survives the async boundary.** Contracts sit on the sync core; the
    async/Candid layer is thin, generated, labeled trusted, and tested.
-5. **Consumer ergonomics.** Normal `cargo build` does not need `vstd`: specs are attributes that
-   erase, and stub macros live behind a feature. Verification runs only in this project's CI and
-   in a consumer's optional verification job.
+5. **Consumer ergonomics.** One source serves the canister and the verifier: a normal
+   `cargo build` compiles `vstd`'s macros, which keep the executable code and erase
+   specifications, proofs and ghost state, so the canister runs exactly the proved code and no
+   hand-written mirror exists. No Verus toolchain is needed to build; verification runs in this
+   project's CI and in a consumer's optional verification job, with no feature flag.
 6. **Machine-checkable evidence.** Proof inventory, mutation controls for spec strength, and the
    trust manifest — usable as a gate for agent-written changes, not only human review.
 7. **Independent lifecycle.** Pinned Verus release, tags, and a proof-replay upgrade procedure
@@ -96,9 +98,8 @@ Concrete user-facing scenarios and what each user still owns are in [use-cases.m
 
 ## 6. Consumption contract
 
-- **Dependency shape.** `verus-ic = { git = "<repo>", rev = "<tag>" }`, with
-  `default-features = false` in release builds (stub macros, no `vstd` compiled) and
-  `features = ["verus"]` in the verification build (real specs, `vstd` present).
+- **Dependency shape.** `verus-ic = { git = "<repo>", rev = "<tag>" }`, the same in release and
+  verification builds; `vstd` comes with it.
 - **Guarantee.** An exported primitive exposes a safe API; its contract is proved for all inputs
   under the documented TCB; every trusted site is listed in `trusted.json` with a test.
 - **Labels.** Every exported item is documented as proved, trusted-and-tested, or assumed.
@@ -106,7 +107,7 @@ Concrete user-facing scenarios and what each user still owns are in [use-cases.m
   consumable; the proof inventory is attached to the tag.
 - **Distribution.** GitHub first, under the `perforate-org` organization (private while the API is
   unstable; public when the first consumer pins it). `crates.io` publication is deferred, with no
-  placeholder release; the crate name `verus-ic` was free on 2026-11-09. Release builds and docs.rs builds must always succeed without `vstd`, and the
+  placeholder release; the crate name `verus-ic` was free on 2026-11-09. Release builds and docs.rs builds must always succeed without a Verus toolchain, and the
   Verus pin belongs in package metadata (`[package.metadata.verus-ic] verus-release`), not in the
   crate's semver, because the compiled artifact does not depend on the Verus release.
 - **Versioning.** Plain semver tags (`v0.y.z`); a Verus upgrade is a new release with replayed
@@ -145,8 +146,8 @@ wording is `docs/evidence/2026-11-09-v1-claim.md`; the consumer guide is `docs/c
 
 ## 9. Success criteria
 
-- A downstream project can pin a tag and use a proved primitive with no `vstd` in its release
-  build, and no new `unsafe` in its own code.
+- A downstream project can pin a tag and run the proved primitive itself in its release build (no
+  hand-written mirror, no Verus toolchain), and no new `unsafe` in its own code.
 - Every exported primitive has: contract, proof, mutation control, trust card, and an example.
 - Trusted-site count per primitive is recorded and is not worse than the creusot-ic baseline.
 - CI replays proofs on the pinned release; the upgrade procedure is documented and exercised once.

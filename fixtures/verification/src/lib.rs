@@ -4,15 +4,13 @@
 //! contracts and the Stable64 v1 token API across the crate boundary. Build it with
 //! `--features verus` under the pinned Verus release.
 
-#[cfg(feature = "verus")]
 #[allow(unused_imports)]
 use vstd::prelude::*;
 
-#[cfg(feature = "verus")]
 verus! {
 
 /// A consumer contract that calls the proved primitive and relies on its specification.
-fn bytes_for_two_pages() -> (r: u64)
+pub fn bytes_for_two_pages() -> (r: u64)
     ensures r == 2 * 65536,
 {
     verus_ic::stable64::page_bytes(2)
@@ -41,7 +39,7 @@ proof fn model_roundtrip(mem: verus_ic::stable64::Mem, offset: u64, data: Seq<u8
 }
 
 /// Cross-crate v1 client: the token API's acceptance driver is usable across the crate boundary.
-fn token_roundtrip() {
+pub fn token_roundtrip() {
     let data = [1u8, 2, 3, 4];
     let mut dst = [0u8; 4];
     verus_ic::token::write_read_on_page_zero(&data, &mut dst);
@@ -54,7 +52,7 @@ fn token_roundtrip() {
 
 /// Cross-crate guard client: open, size to one page, write and read back; the guard is released
 /// when it goes out of scope.
-fn guard_roundtrip() {
+pub fn guard_roundtrip() {
     let mut mem = verus_ic::token::StableMemory::open();
     mem.ensure_pages(1);
     let mut dst = [0u8; 2];

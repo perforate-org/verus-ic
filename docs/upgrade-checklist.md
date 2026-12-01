@@ -11,7 +11,7 @@ lockfile bump.
 3. **Re-run the gate-1 discriminator.** `--target` is not a documented Verus option; confirm that
    `cargo verus verify --target wasm32-unknown-unknown` still honors `cfg(target_arch = "wasm32")`
    using the out-of-tree crate described in `docs/evidence/2026-11-09-gate-wasm.md`.
-4. **Replay proofs.** `cargo verus verify -p <crate> --features verus` for native and, for affected
+4. **Replay proofs.** `cargo verus verify -p <crate>` for native and, for affected
    crates, with `--target wasm32-unknown-unknown`; record VC counts and any changed root.
 5. **Diff trust and evidence.** Compare `trusted.json` and the proof inventory against the previous
    tag. Any new trusted site is a review decision, not a note.

@@ -9,14 +9,11 @@
 //! every other byte in memory is provably untouched: the frame property is the permission
 //! discipline rather than an SMT clause.
 
-#[cfg(feature = "verus")]
 #[allow(unused_imports)]
 use vstd::prelude::*;
-#[cfg(feature = "verus")]
 #[allow(unused_imports)]
 use vstd::raw_ptr::*;
 
-#[cfg(feature = "verus")]
 verus! {
 
 /// Copy one `N`-byte block from `src` to `dst` under exclusive permissions.
