@@ -13,7 +13,7 @@ lockfile bump.
    using the out-of-tree crate described in `docs/evidence/2026-11-09-gate-wasm.md`.
 4. **Replay proofs.** `cargo verus verify -p <crate>` for native and, for affected
    crates, with `--target wasm32-unknown-unknown`; record VC counts and any changed root.
-5. **Diff trust and evidence.** Compare `trusted.json` and the proof inventory against the previous
+5. **Diff trust and evidence.** Compare the trust ledger and the proof inventory against the previous
    tag. Any new trusted site is a review decision, not a note.
 6. **Re-run mutation controls.** An accepted mutant is a specification gap; do not carry the
    previous tag's pass forward.

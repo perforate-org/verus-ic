@@ -61,8 +61,8 @@ For a downstream project such as Gleaph:
 1. **Reusable proofs.** Stable64 byte semantics proved once, consumed by many crates, instead of
    transcribed per crate.
 2. **An explicit, citable trust boundary.** Every assumed site has a trust card: the assumption,
-   what breaks if it is wrong, and the test that checks it. Downstream ADRs can cite
-   `trusted.json` instead of rediscovering the TCB.
+   what breaks if it is wrong, and the test that checks it. Downstream ADRs can cite the trust
+   ledger instead of rediscovering the TCB.
 3. **A smaller unsafe surface.** Proved wrappers replace manual byte copying and page arithmetic
    in consumers.
 4. **A handler pattern that survives the async boundary.** Contracts sit on the sync core; the
@@ -101,21 +101,23 @@ Concrete user-facing scenarios and what each user still owns are in [use-cases.m
 - **Dependency shape.** `verus-ic = { git = "<repo>", rev = "<tag>" }`, the same in release and
   verification builds; `vstd` comes with it.
 - **Guarantee.** An exported primitive exposes a safe API; its contract is proved for all inputs
-  under the documented TCB; every trusted site is listed in `trusted.json` with a test.
+  under the documented TCB; every trusted site is listed in the trust ledger
+  (`docs/trust-ledger.md`) with a test.
 - **Labels.** Every exported item is documented as proved, trusted-and-tested, or assumed.
 - **Proof replay.** `cargo verus verify` with the pinned release must pass for a tag to be
   consumable; the proof inventory is attached to the tag.
-- **Distribution.** GitHub first, under the `perforate-org` organization (private while the API is
-  unstable; public when the first consumer pins it). `crates.io` publication is deferred, with no
-  placeholder release; the crate name `verus-ic` was free on 2026-11-09. Release builds and docs.rs builds must always succeed without a Verus toolchain, and the
+- **Distribution.** Public on GitHub under the `perforate-org` organization (public since Gleaph,
+  the first consumer, pinned a tag). `crates.io` publication is deferred, with no placeholder
+  release; the crate name `verus-ic` was free on 2026-11-09. Release builds and docs.rs builds must always succeed without a Verus toolchain, and the
   Verus pin belongs in package metadata (`[package.metadata.verus-ic] verus-release`), not in the
   crate's semver, because the compiled artifact does not depend on the Verus release.
 - **Versioning.** Plain semver tags (`v0.y.z`); a Verus upgrade is a new release with replayed
   proofs and a trust-diff in the changelog. Pre-1.0 breaking changes are allowed with notice.
   Registry consumers are subject to a 14-day publish-age gate at the first consumer, so releases
   are spaced accordingly; git rev pins bypass that gate and are the documented exception.
-- **Evidence artifacts per tag.** `trusted.json`, `proof-inventory.json`, and the mutation
-  matrix are committed so a consumer can cite them without running the toolchain.
+- **Evidence artifacts per tag.** The trust ledger, the dated evidence records with their proof
+  inventory, and the mutation matrix are committed so a consumer can cite them without running the
+  toolchain. Machine-readable `trusted.json` and `proof-inventory.json` are planned.
 
 ## 7. Trust model
 
@@ -151,7 +153,7 @@ wording is `docs/evidence/2026-11-09-v1-claim.md`; the consumer guide is `docs/c
 - Every exported primitive has: contract, proof, mutation control, trust card, and an example.
 - Trusted-site count per primitive is recorded and is not worse than the creusot-ic baseline.
 - CI replays proofs on the pinned release; the upgrade procedure is documented and exercised once.
-- At least one downstream ADR or plan cites `trusted.json` and the proof inventory.
+- At least one downstream ADR or plan cites the trust ledger and the proof inventory.
 
 ## 10. Risks and mitigations
 
@@ -168,7 +170,7 @@ wording is `docs/evidence/2026-11-09-v1-claim.md`; the consumer guide is `docs/c
 
 - Gleaph's ADR 0104 (Verus owns implementation proofs; Lean keeps models; Creusot not adopted)
   makes this project the shared implementation asset. Gleaph consumes it; it does not contain it.
-- `~/dev/creusot-ic` is frozen. Its design (byte-state transition predicates, named trusted
+- creusot-ic (an earlier, unpublished Creusot prototype) is frozen. Its design (byte-state transition predicates, named trusted
   bridges, sync core plus generated handler, traceability record) is the template; its proofs are
   not ported and its trusted-site counts are the comparison baseline.
 
@@ -185,7 +187,7 @@ wording is `docs/evidence/2026-11-09-v1-claim.md`; the consumer guide is `docs/c
 Decided (2026-11-09):
 
 - Hosting: GitHub organization `perforate-org`, private first, public when the first consumer
-  pins it.
+  pins it (made public 2026-12-01, with Gleaph pinning `v0.1.0`).
 - License: `MIT OR Apache-2.0`; both license files are committed.
 - crates.io: publication is deferred and no placeholder release is made to hold the name.
   The name `verus-ic` was unclaimed on 2026-11-09.

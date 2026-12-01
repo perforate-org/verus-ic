@@ -18,7 +18,7 @@ fn wasm_bytes() -> Vec<u8> {
         });
     std::fs::read(&path).unwrap_or_else(|e| {
         panic!(
-            "read {}: {e}; build the runtime canister for wasm first (plan 0002 step 6)",
+            "read {}: {e}; build the runtime canister for wasm first",
             path.display()
         )
     })

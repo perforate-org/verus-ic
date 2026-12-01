@@ -170,7 +170,7 @@ impl StableMemory {
         }
     }
 
-    /// Read aligned word `i` of the word view ([`crate::stable64::words`]).
+    /// Read aligned word `i` of the word view (`stable64::words`, a specification function).
     pub fn read_word(&self, i: u64) -> (r: u32)
         requires
             valid(self@),

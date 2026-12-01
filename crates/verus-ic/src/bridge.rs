@@ -1,7 +1,7 @@
 //! Trusted bindings to the IC canister Stable64 system API.
 //!
 //! This module is the single implementation of the four Stable64 effects. It exposes a plain,
-//! token-free API to ordinary Rust consumers and a `pub(crate)` effect layer ([`imp`]) that the
+//! token-free API to ordinary Rust consumers and a `pub(crate)` effect layer (`imp`) that the
 //! verified token API in `crate::token` wraps with contracts.
 //!
 //! The effects are trusted, not verified:

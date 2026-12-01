@@ -30,7 +30,7 @@ invisible to this survey.
 | IC storage crates: `ic-stable-structures`, `ic-stable-memory`, `ic-memory`, `stable-fs`, `ic-sqlite-vfs` | Runtime stable-memory collections and filesystems | Unverified implementations; this is exactly the layer verus-ic targets |
 | IC "verification" crates/repos: `ic-certificate-verification`, `ic-response-verification`, `Psychedelic/cover`, `CycleOperators/BalanceCheckerVerification` | Certificate/attestation/wasm-hash checking (cryptographic or build-provenance verification) | Different meaning of "verification"; no proofs about program behaviour. A search-name collision only |
 | Wasm formal work: `secure-foundations/vWasm`, `wasm-verify`, `WasmCert`-style projects | Verified Wasm compilers, semantics and validators | Adjacent platform-level work; does not model IC stable memory or canister boundaries |
-| Creusot ecosystem (`creusot`, `creusot-std`) and the private `~/dev/creusot-ic` | Deductive verifier for safe Rust; the predecessor PoC | Creusot rejects unsafe and async code, so it cannot own this layer; frozen baseline for trusted-site comparison |
+| Creusot ecosystem (`creusot`, `creusot-std`) and creusot-ic (an earlier, unpublished prototype) | Deductive verifier for safe Rust; the predecessor PoC | Creusot rejects unsafe and async code, so it cannot own this layer; frozen baseline for trusted-site comparison |
 | Aeneas/Charon, hax, Kani, Prusti, Flux | Other Rust verification approaches (translation to proof assistants, model checking, refinement types) | Different technique; no IC-specific reusable artifact found |
 
 ## Consequence for the charter

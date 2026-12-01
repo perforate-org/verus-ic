@@ -6,9 +6,10 @@
 //! runs exactly the code the proofs are about. `cargo verus verify` with the pinned Verus release
 //! (`scripts/verus-0.2026.10.18`) checks every contract; it needs no feature flag.
 //!
-//! Current status: gates 1–3 of plan 0001. `page_bytes` and the Stable64 byte model are proved;
-//! [`gateway`] proves one unsafe byte-copy helper with no trusted declarations; [`bridge`] holds the
-//! trusted `ic0` boundary.
+//! Modules: [`stable64`] is the proved Stable64 byte model (with an aligned `u32` word view);
+//! [`token`] is the verified `StableMemory` guard that clients use; [`bridge`] holds the trusted
+//! `ic0` boundary and a plain API; [`gateway`] proves one unsafe byte-copy helper with no trusted
+//! declarations.
 
 pub mod bridge;
 pub mod gateway;

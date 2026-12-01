@@ -5,10 +5,10 @@ Status: definition, 2026-11-09. Companion to [charter.md](charter.md) §4.
 verus-ic has three kinds of value, in one sentence each:
 
 1. **Use it without Verus**: depend on the crate and call proved stable-memory primitives from
-   ordinary Rust; specs erase and `vstd` is not needed in the release build.
+   ordinary Rust; specs and ghost state erase, so no Verus toolchain is needed to build.
 2. **Use it with Verus**: reference its specification functions and lemmas from your own proofs
    instead of defining IC byte semantics again.
-3. **Cite it in review**: read `trusted.json` and the proof inventory to see exactly what the
+3. **Cite it in review**: read the trust ledger and the proof inventory to see exactly what the
    guarantees rest on, and diff them between versions.
 
 ## User profiles
@@ -53,9 +53,9 @@ Verus verification; see charter §6).
 
 ### C. Reviewer, auditor or coding agent
 
-- Reads `trusted.json` to see every assumed site (the `ic0` calls, SDK behaviour, the async/Candid
+- Reads the trust ledger to see every assumed site (the `ic0` calls, SDK behaviour, the async/Candid
   handler) with the assumption, its dependents and its test.
-- Diffs `trusted.json` between versions to detect when a new assumption entered the TCB.
+- Diffs the trust ledger between versions to detect when a new assumption entered the TCB.
 - Runs the proof replay and the per-clause mutant matrix in CI: a change that breaks a contract
   fails like a failing test, and a vacuous clause shows up as an accepted mutant.
 - Reproduces the evidence: pin a tag, run the recorded commands, compare the manifest.
@@ -72,7 +72,7 @@ Verus verification; see charter §6).
 | --- | --- | --- |
 | Keep a counter or small state in stable memory | Proved read/write/grow, failure preservation, interval frame | Layout design, upgrade compatibility, PocketIC tests |
 | Prove an invariant of a ring buffer or log over stable bytes | Byte model and frame/zero-fill lemmas | Their data-structure invariant and proof |
-| Gate agent-written changes in CI | Proof replay, mutant matrix, `trusted.json`, proved/trusted-and-tested/assumed labels | Reviewing the intent and accepting the TCB |
+| Gate agent-written changes in CI | Proof replay, mutant matrix, trust ledger, proved/trusted-and-tested/assumed labels | Reviewing the intent and accepting the TCB |
 
 ## What the user is trusting (and how it is labeled)
 
@@ -96,4 +96,4 @@ Verus verification; see charter §6).
 
 - [charter.md](charter.md) — what the project is and what it brings.
 - [prior-art.md](prior-art.md) — what already exists and how this differs.
-- [../plans/0001-four-gates.md](../plans/0001-four-gates.md) — the first implementation slice.
+- [design/stable64-v1.md](design/stable64-v1.md) — the Stable64 v1 design.

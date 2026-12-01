@@ -2,21 +2,17 @@
 
 **Verus-verified, reusable primitives for Internet Computer stable memory and canister boundaries.**
 
-Status: **Stable64 v1, checkpoint tag `v0.1.0`.** The workspace builds without Verus (plain bridge
-API) and verifies with the pinned Verus release on native and `wasm32-unknown-unknown`: the Stable64
-model, the token API and its clients are proved (16 + 4 verified, 0 errors per target), a trusted
-`ic0`/host bridge carries named trust cards, one serial PocketIC fixture exercises write/read/grow
-and same-image upgrade content persistence, and mutation controls cover the proved clauses. A
-post-defect proof audit re-checked every claim after the fixture found a delta-versus-absolute grow
-defect (see `docs/evidence/2026-11-09-proof-audit.md`). Read the
-[consumer guide](docs/consumer-guide.md) and the
-[`v0.1.0` claim](docs/evidence/2026-11-09-v1-claim.md) before depending on it; the verified driver
-has not run on the IC (the plain mirror it replaced has), and crates.io publication is deferred. Repository:
-`github.com/perforate-org/verus-ic` (private first). License: MIT OR Apache-2.0. Repository:
-`github.com/perforate-org/verus-ic` (private first). License: MIT OR Apache-2.0. The
-definition of what this crate does and what it brings is [docs/charter.md](docs/charter.md);
-the four-gate foundation is [plans/0001-four-gates.md](plans/0001-four-gates.md) and Stable64 v1 is
-[docs/design/stable64-v1.md](docs/design/stable64-v1.md).
+Status: **Stable64 v1, checkpoint tag `v0.1.0`.** One source builds with plain `cargo` and verifies
+with the pinned Verus release on native and `wasm32-unknown-unknown`: the Stable64 model, the
+`StableMemory` guard (byte and aligned-word access) and its clients are proved (`verus-ic` 21,
+fixtures 5 + 2 verified, 0 errors per target). A trusted `ic0`/host bridge carries named trust
+cards, a PocketIC fixture runs the verified driver through write/read/grow and an upgrade, and a
+mutation matrix (12 of 12 rejected) checks that the proved clauses constrain something. Read the
+[consumer guide](docs/consumer-guide.md) and the claim records in [docs/evidence](docs/evidence)
+before depending on it. The API is experimental and crates.io publication is deferred.
+
+What the crate does and brings is defined in [docs/charter.md](docs/charter.md); Stable64 v1 is
+designed in [docs/design/stable64-v1.md](docs/design/stable64-v1.md).
 
 ## What it is
 
@@ -27,10 +23,11 @@ One library crate, `verus-ic`, that downstream Rust canisters (Gleaph first) dep
 - proved safe wrappers that replace hand-written `unsafe` byte handling,
 - a canister-handler boundary where a sync verified core is wrapped by a thin, explicitly
   trusted async `#[ic_cdk::update]` / `query` handler,
-- a machine-readable trust ledger (`trusted.json`) that downstream ADRs and reviews can cite.
+- a trust ledger ([docs/trust-ledger.md](docs/trust-ledger.md)) that downstream ADRs and reviews
+  can cite; a machine-readable `trusted.json` is planned.
 
-Small companion crates exist only where build requirements differ: a macros crate, proof and
-runtime fixtures, and one example canister.
+Companion crates exist only where build requirements differ: proof and runtime fixtures, and one
+example canister.
 
 ## What it is not
 
@@ -40,9 +37,8 @@ Those stay named trust, with a card and a test each.
 
 ## Distribution
 
-GitHub first, in the `perforate-org` organization (private while the API is unstable, public when
-the first consumer pins it). `crates.io` publication is deferred; no placeholder release is made.
-The name `verus-ic` was unclaimed on 2026-11-09. License: MIT OR Apache-2.0
+Public on GitHub in the `perforate-org` organization; consume it by git tag. `crates.io`
+publication is deferred; no placeholder release is made. License: MIT OR Apache-2.0
 ([LICENSE-MIT](LICENSE-MIT), [LICENSE-APACHE](LICENSE-APACHE)). Release builds
 compile `vstd`'s macros, which keep executable code and erase specifications and ghost state, so
 one source serves the canister and the verifier (`docs/evidence/2026-12-01-single-source.md`).
@@ -64,7 +60,7 @@ tooling.
 - **Gleaph**: consumes this crate as an implementation-level verification asset, per
   `design/adr/0104-verus-owns-implementation-proofs.md` in the Gleaph repository. It is not a
   Gleaph subproject and does not depend on Gleaph code.
-- **`~/dev/creusot-ic`**: predecessor by intent, frozen. Its trusted-site counts (gateway 5+3,
+- **creusot-ic**: an earlier, unpublished Creusot prototype; predecessor by intent, frozen. Its trusted-site counts (gateway 5+3,
   map facade 6) are the comparison baseline, not a dependency.
 - **Verus**: an external pinned release, not a fork.
 
@@ -74,7 +70,7 @@ tooling.
 # Ordinary build: vstd's macros erase specifications and ghost state; no Verus toolchain needed.
 cargo build -p verus-ic
 
-# Proof replay with the pinned Verus release (plan 0001 gates the claims).
+# Proof replay with the pinned Verus release.
 bash scripts/setup-verus-stack.sh
 bash scripts/verus-0.2026.10.18 cargo verus verify --workspace
 ```
@@ -84,10 +80,10 @@ bash scripts/verus-0.2026.10.18 cargo verus verify --workspace
 ```
 crates/verus-ic/            the library consumers depend on
 fixtures/verification/      cross-crate proof fixture (internal)
-fixtures/runtime/           PocketIC tests against hash-bound wasm (later)
-examples/                   one runnable consumer (later)
-docs/                       charter, prior art, use cases, trust-ledger schema, evidence
-plans/                      project plans (gitignored locally)
+fixtures/runtime/           PocketIC test against the runtime fixture canister
+fixtures/runtime-canister/  the canister that test installs
+examples/                   verified handler logic and its canister wrapper
+docs/                       charter, prior art, use cases, trust ledger, design, evidence
 .tools/                     optional per-checkout Verus stack (ignored; default is the shared cache)
 verif/                      generated proof output (ignored)
 ```

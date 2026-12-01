@@ -25,7 +25,7 @@ verus-ic = { git = "https://github.com/perforate-org/verus-ic", tag = "v0.1.0" }
 vstd = "=0.0.0-2026-10-18-0147"   # only if your own code writes `verus!` blocks
 ```
 
-The repository is private; git access needs credentials. crates.io publication is deferred.
+The repository is public; no credentials are needed. crates.io publication is deferred.
 
 Building for the canister target:
 
